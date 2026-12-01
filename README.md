@@ -1,17 +1,17 @@
 # jvm-toolchain
 
-A zero-build JVM toolchain kit providing Java 21 (`Temurin 21.0.13`), Maven 3.9 (`3.9.16`), and the companion Maven Central dependency mirror profile for the sandbox toolchain and mirror libraries (`sandbox-container` and its sibling wrappers).
+A zero-build dual-architecture (`x86_64` and `aarch64`) JVM toolchain kit providing Java 21 (`Temurin 21.0.13`), Maven 3.9 (`3.9.16`), and the companion Maven Central dependency mirror profile for the sandbox toolchain and mirror libraries (`sandbox-container` and its sibling wrappers).
 
-Both toolchain recipes extract directly from digest-pinned official OCI images (`docker.io/library/eclipse-temurin@sha256:0a3f329821dcadf54b2a3033a15e2e9f007069a9db43d7f51897e6b80e726b07` and `docker.io/library/maven@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320`) without building any image on the host. `maven3.9` declares `"requires": ["java21"]` and `"registries": ["maven-central"]`.
+All toolchain recipes extract directly from digest-pinned official OCI images (`docker.io/library/eclipse-temurin@sha256:0a3f329821dcadf54b2a3033a15e2e9f007069a9db43d7f51897e6b80e726b07` and `docker.io/library/maven@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320` for `x86_64`; `docker.io/library/eclipse-temurin@sha256:9919f7eb065001785f3c6491886b871385d9b9039f1c0efa0d0bb2c57b6e1b62` and `docker.io/library/maven@sha256:71a6832f657180ea206901ffc548c0e73a257cb09b4912619177586d0268d59c` for `aarch64`) without building any image on the host. `maven3.9` declares `"requires": ["java21"]` and `"registries": ["maven-central"]`.
 
 ## Architecture status
 
 | Target Linux architecture | Recipes | Status |
 | --- | --- | --- |
 | `x86_64` (`amd64`) | `recipes/java21.x86_64.json`, `recipes/maven3.9.x86_64.json` | Reviewed and pinned (`21.0.13`, `3.9.16`) |
-| `aarch64` (`arm64`) | *(not yet pinned)* | Pending reviewed ARM64 variants |
+| `aarch64` (`arm64`) | `recipes/java21.aarch64.json`, `recipes/maven3.9.aarch64.json` | Reviewed and pinned (`21.0.13`, `3.9.16`) |
 
-`build.sh` and `build.ps1` auto-detect the host architecture (normalizing `amd64`/`x64` to `x86_64` and `arm64` to `aarch64`) and accept `--arch` / `-Arch`. An architecture is accepted only when both `java21` and `maven3.9` recipes exist for it; otherwise both scripts exit nonzero before writing anything and list the available architectures.
+`build.sh` and `build.ps1` auto-detect the host architecture (normalizing `amd64`/`x64` to `x86_64` and `arm64` to `aarch64`) and accept `--arch` / `-Arch`. Unsupported architectures (such as `riscv64`) exit nonzero before writing anything and list `aarch64, x86_64` as available.
 
 ## Operators
 
@@ -118,7 +118,25 @@ If you recreate the Podman Machine, its toolchain and mirror libraries are remov
 
 ### macOS (Apple Silicon Podman Machine)
 
-`build.sh` runs on macOS and normalizes `arm64` to `aarch64`. Because only `recipes/java21.x86_64.json` and `recipes/maven3.9.x86_64.json` are currently pinned and reviewed, running `./build.sh` on Apple Silicon exits cleanly before writing anything and lists `x86_64` as available. Once reviewed `recipes/java21.aarch64.json` and `recipes/maven3.9.aarch64.json` variants are added under `recipes/`, `./build.sh` will select them automatically without script changes.
+Both `x86_64` and `aarch64` are supported natively. On Apple Silicon Macs (`arm64`), `./build.sh` normalizes `arm64` to `aarch64` and installs `recipes/java21.aarch64.json` and `recipes/maven3.9.aarch64.json` alongside `mirrors/maven-central.json` without needing Podman on macOS.
+
+Prerequisites:
+- a running rootless `libkrun` Podman Machine configured with a sandbox wrapper (`--container-setup`; `sandbox-ref-47+` for the managed `~/.local/bin/<wrapper>` command on macOS, `sandbox-ref-48+` for SELinux `Enforcing` toolchain library support);
+- keep this checkout and `--recipe-dir` under your shared Mac home directory (`~/kits/jvm-toolchain`, `~/.config/jvm-toolchain`) outside every sandbox workspace (and outside its parent if worktree scope is enabled);
+- for `--container-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if needed);
+- network access to Docker Hub from the Podman Machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--container-setup`).
+
+From your Mac terminal:
+
+```bash
+git clone https://github.com/yarilc/jvm-toolchain.git ~/kits/jvm-toolchain
+cd ~/kits/jvm-toolchain
+./build.sh
+```
+
+Then run the printed dependency-ordered `sandbox-container --container-toolchain add` commands (`java21`, then `maven3.9`) and optional `--container-mirror add` / `verify` commands directly from the Mac terminal (never from `~`). The macOS launcher enters the Podman Machine at the shared `/Users/<user>/...` path, pulls the pinned `linux/arm64/v8` images into the guest's toolchain library, and verifies `java -version` and `mvn -v` offline.
+
+If you recreate the Podman Machine, its toolchain and mirror libraries are removed: rerun `--container-setup`, then register `java21`, `maven3.9`, and (optionally) `maven-central` again.
 
 ## Using Java and Maven inside a sandbox session
 

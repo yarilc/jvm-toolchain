@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BUILD_SH = ROOT / 'build.sh'
 JAVA_RECIPE = ROOT / 'recipes/java21.x86_64.json'
 MAVEN_RECIPE = ROOT / 'recipes/maven3.9.x86_64.json'
+JAVA_ARM64_RECIPE = ROOT / 'recipes/java21.aarch64.json'
+MAVEN_ARM64_RECIPE = ROOT / 'recipes/maven3.9.aarch64.json'
 MIRROR_PROFILE = ROOT / 'mirrors/maven-central.json'
 
 
@@ -82,6 +84,25 @@ class RecipeAndMirrorTests(unittest.TestCase):
         }])
         self.assertTrue(any('jansi' in note for note in maven['notes']))
         self.assertTrue(any('--container-mirror add <file>' in note for note in maven['notes']))
+
+    def test_aarch64_java21_and_maven39_recipes_are_pinned_schema_2(self):
+        java_x86 = json.loads(JAVA_RECIPE.read_text(encoding='utf-8'))
+        java_arm = json.loads(JAVA_ARM64_RECIPE.read_text(encoding='utf-8'))
+        self.assertEqual(java_arm['sources'], [{
+            'image': 'docker.io/library/eclipse-temurin@sha256:9919f7eb065001785f3c6491886b871385d9b9039f1c0efa0d0bb2c57b6e1b62',
+            'path': '/opt/java/openjdk',
+        }])
+        for key in ('schema', 'name', 'version', 'path', 'env', 'check', 'default'):
+            self.assertEqual(java_arm[key], java_x86[key], f'java21 mismatch in {key}')
+
+        maven_x86 = json.loads(MAVEN_RECIPE.read_text(encoding='utf-8'))
+        maven_arm = json.loads(MAVEN_ARM64_RECIPE.read_text(encoding='utf-8'))
+        self.assertEqual(maven_arm['sources'], [{
+            'image': 'docker.io/library/maven@sha256:71a6832f657180ea206901ffc548c0e73a257cb09b4912619177586d0268d59c',
+            'path': '/usr/share/maven',
+        }])
+        for key in ('schema', 'name', 'version', 'path', 'env', 'requires', 'registries', 'notes', 'check', 'default'):
+            self.assertEqual(maven_arm[key], maven_x86[key], f'maven3.9 mismatch in {key}')
 
     def test_maven_central_mirror_profile_is_reviewed_public_schema_1(self):
         profile = json.loads(MIRROR_PROFILE.read_text(encoding='utf-8'))
@@ -213,13 +234,26 @@ class BuildShTests(unittest.TestCase):
         self.assertEqual((out_dir / 'maven-central-mirror-1.json').read_bytes(), MIRROR_PROFILE.read_bytes())
         self.assertEqual(len(list(out_dir.iterdir())), 3)
 
+    def test_aarch64_and_arm64_install_exact_aarch64_recipes(self):
+        work = self.require_trusted_work()
+        for arch_arg in ('aarch64', 'arm64'):
+            with self.subTest(arch=arch_arg):
+                out_dir = work / f'out-{arch_arg}'
+                result = self.run_build('--arch', arch_arg, '--recipe-dir', str(out_dir), env=self.base_env(work))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((out_dir / 'java21-21.0.13.json').read_bytes(), JAVA_ARM64_RECIPE.read_bytes())
+                self.assertEqual((out_dir / 'maven3.9-3.9.16.json').read_bytes(), MAVEN_ARM64_RECIPE.read_bytes())
+                self.assertEqual((out_dir / 'maven-central-mirror-1.json').read_bytes(), MIRROR_PROFILE.read_bytes())
+                self.assertIn('; aarch64;', result.stdout)
+
     def test_unsupported_architecture_fails_without_writing(self):
         work = self.require_trusted_work()
         out_dir = work / 'arch-out'
-        for bad_arch in ('aarch64', 'arm64', 'riscv64'):
+        for bad_arch in ('riscv64', 'ppc64le'):
             with self.subTest(arch=bad_arch):
                 result = self.run_build('--arch', bad_arch, '--recipe-dir', str(out_dir), env=self.base_env(work))
                 self.assertNotEqual(result.returncode, 0)
+                self.assertIn('aarch64', result.stderr)
                 self.assertIn('x86_64', result.stderr)
                 self.assertFalse(out_dir.exists())
 
@@ -456,6 +490,10 @@ class ReadmeTests(unittest.TestCase):
             'macOS (Apple Silicon Podman Machine)',
             'recipes/java21.x86_64.json',
             'recipes/maven3.9.x86_64.json',
+            'recipes/java21.aarch64.json',
+            'recipes/maven3.9.aarch64.json',
+            '9919f7eb065001785f3c6491886b871385d9b9039f1c0efa0d0bb2c57b6e1b62',
+            '71a6832f657180ea206901ffc548c0e73a257cb09b4912619177586d0268d59c',
             'aarch64',
             './build.sh',
             '.\\build.ps1',

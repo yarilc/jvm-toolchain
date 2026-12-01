@@ -1,0 +1,37 @@
+{
+  "schema": 2,
+  "name": "maven3.9",
+  "version": "3.9.16",
+  "sources": [
+    {
+      "image": "docker.io/library/maven@sha256:71a6832f657180ea206901ffc548c0e73a257cb09b4912619177586d0268d59c",
+      "path": "/usr/share/maven"
+    }
+  ],
+  "path": [
+    "bin"
+  ],
+  "env": {
+    "MAVEN_HOME": {
+      "toolchain": ""
+    },
+    "MAVEN_OPTS": {
+      "value": "-Dmaven.repo.local=/tmp/m2"
+    }
+  },
+  "requires": [
+    "java21"
+  ],
+  "registries": [
+    "maven-central"
+  ],
+  "notes": [
+    "Maven prints a jansi native-library warning because /tmp is noexec; output is unaffected.",
+    "In mirror or provider mode, enable Maven Central downloads by registering the kit's maven-central mirror profile (or an operator mirror profile) via --container-mirror add <file>; MAVEN_ARGS then points Maven at /opt/sandbox-egress/client/maven-settings.xml automatically."
+  ],
+  "check": [
+    "mvn",
+    "-v"
+  ],
+  "default": true
+}
