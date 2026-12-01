@@ -1,0 +1,180 @@
+# jvm-toolchain
+
+A zero-build JVM toolchain kit providing Java 21 (`Temurin 21.0.13`), Maven 3.9 (`3.9.16`), and the companion Maven Central dependency mirror profile for the sandbox toolchain and mirror libraries (`sandbox-container` and its sibling wrappers).
+
+Both toolchain recipes extract directly from digest-pinned official OCI images (`docker.io/library/eclipse-temurin@sha256:0a3f329821dcadf54b2a3033a15e2e9f007069a9db43d7f51897e6b80e726b07` and `docker.io/library/maven@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320`) without building any image on the host. `maven3.9` declares `"requires": ["java21"]` and `"registries": ["maven-central"]`.
+
+## Architecture status
+
+| Target Linux architecture | Recipes | Status |
+| --- | --- | --- |
+| `x86_64` (`amd64`) | `recipes/java21.x86_64.json`, `recipes/maven3.9.x86_64.json` | Reviewed and pinned (`21.0.13`, `3.9.16`) |
+| `aarch64` (`arm64`) | *(not yet pinned)* | Pending reviewed ARM64 variants |
+
+`build.sh` and `build.ps1` auto-detect the host architecture (normalizing `amd64`/`x64` to `x86_64` and `arm64` to `aarch64`) and accept `--arch` / `-Arch`. An architecture is accepted only when both `java21` and `maven3.9` recipes exist for it; otherwise both scripts exit nonzero before writing anything and list the available architectures.
+
+## Operators
+
+Every sandbox wrapper (`sandbox-container`, `claude-container`, `codex-container`, `opencode-container`, `pi-container`, or `antigravity-container`) shares one host toolchain library (`~/.local/share/sandbox-toolchains`) and one host mirror library (`~/.local/share/sandbox-mirrors`).
+
+`build.sh` (Linux, standalone WSL2, macOS) and `build.ps1` (Windows PowerShell 5.1 and 7) install `java21-21.0.13.json`, `maven3.9-3.9.16.json`, and `maven-central-mirror-1.json` outside every session-writable workspace and never mutate either sandbox library directly. **Toolchain registration and mirror registration are separate operator decisions:**
+
+1. Register `java21`, then `maven3.9` with `--container-toolchain add` (dependency order is enforced by the wrappers because `maven3.9` requires `java21`).
+2. *(Optional)* Register `maven-central-mirror-1.json` with `--container-mirror add` if you want `mirror` or `provider` sessions to resolve dependencies from Maven Central (`https://repo1.maven.org/maven2/`).
+
+**Keep this kit and its output directory outside every sandbox workspace, and do not run `add` from your home directory (`~`).** Both `--container-toolchain add` and `--container-mirror add` refuse files inside the directory they run from (or inside its parent when setup saved the worktree scope). Always run the commands as printed by `build.sh` or `build.ps1`.
+
+### Linux and WSL2
+
+Use this workflow on a native Linux host or inside a standalone WSL2 Linux distribution (for example Ubuntu in WSL2) that runs its own rootless Podman engine and Linux sandbox wrapper. If you run the sandbox from Windows PowerShell with Podman Desktop's WSL-backed Podman Machine instead, follow [Windows (Podman Machine)](#windows-podman-machine).
+
+Prerequisites:
+- rootless Podman running as your own non-root user:
+  ```bash
+  podman info --format '{{.Host.Security.Rootless}}'   # must print: true
+  ```
+- a configured sandbox wrapper (`--container-setup`; `sandbox-ref-37+`, `sandbox-ref-38+` recommended for dependency mirrors);
+- Python 3 (also required by the sandbox wrappers);
+- on standalone WSL2, keep this checkout and the recipe directory on the native WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c` (`drvfs`);
+- network access to Docker Hub during toolchain registration only (behind a TLS-intercepting proxy, enable host CA trust in `--container-setup`);
+- for `--container-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if your distribution created `~/.config` with `0775`).
+
+Install the JVM recipes and Maven Central mirror profile:
+
+```bash
+git clone https://github.com/yarilc/jvm-toolchain.git ~/kits/jvm-toolchain
+cd ~/kits/jvm-toolchain
+./build.sh
+```
+
+Useful options for `build.sh`:
+- `--arch x86_64|aarch64`: override architecture auto-detection.
+- `--recipe-dir DIR`: write files to another private directory outside the kit (default: `${XDG_CONFIG_HOME:-$HOME/.config}/jvm-toolchain`, created with mode `0700`).
+- `--mirror-name NAME`: override the installed mirror profile name (default: `maven-central`, matching `"registries": ["maven-central"]` in `maven3.9`).
+- `--mirror-default`: set `"default": true` on the installed mirror profile (default: `false`; when named `maven-central`, the default `maven3.9` toolchain selects it automatically in `mirror` and `provider` sessions).
+- `--no-register-hint`: omit installed paths and registration commands from stdout.
+
+With the clone in `~/kits/jvm-toolchain`, `build.sh` prints dependency-ordered toolchain commands and separate optional mirror commands:
+
+```bash
+cd /home/me/kits/jvm-toolchain && sandbox-container --container-toolchain add /home/me/.config/jvm-toolchain/java21-21.0.13.json
+cd /home/me/kits/jvm-toolchain && sandbox-container --container-toolchain add /home/me/.config/jvm-toolchain/maven3.9-3.9.16.json
+
+# Optional (only if you want Maven Central downloads in mirror or provider mode):
+cd /home/me/kits/jvm-toolchain && sandbox-container --container-mirror add /home/me/.config/jvm-toolchain/maven-central-mirror-1.json
+sandbox-container --container-mirror verify maven-central
+```
+
+Any wrapper works in place of `sandbox-container`. If the kit is cloned directly inside `~` (`~/jvm-toolchain`), `build.sh` automatically prints `cd ~/jvm-toolchain/tests && ...` so `add` passes the writable-mount check even with worktree scope enabled.
+
+Managing the installed toolchains and mirror profile (**note reverse order for removal** because `maven3.9` requires `java21`):
+
+```bash
+sandbox-container --container-toolchain list
+sandbox-container --container-toolchain verify java21
+sandbox-container --container-toolchain verify maven3.9
+sandbox-container --container-toolchain remove maven3.9
+sandbox-container --container-toolchain remove java21
+
+sandbox-container --container-mirror list
+sandbox-container --container-mirror verify maven-central
+sandbox-container --container-mirror remove maven-central
+```
+
+### Windows (Podman Machine)
+
+Use this workflow from Windows PowerShell when the sandbox runs in Podman Desktop's WSL-backed Podman Machine. If you run rootless Podman and a Linux wrapper natively inside a standalone WSL2 distribution instead, follow [Linux and WSL2](#linux-and-wsl2).
+
+Prerequisites:
+- a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--container-install` / `--container-setup`; `sandbox-ref-38+` recommended);
+- Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
+- this checkout and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
+- network access to Docker Hub from the machine during registration (behind a TLS-intercepting proxy, run `podman machine stop`, `podman machine set --import-native-ca`, `podman machine start` once).
+
+From PowerShell in this checkout on a local drive:
+
+```powershell
+git clone https://github.com/yarilc/jvm-toolchain.git C:\Kits\jvm-toolchain
+cd C:\Kits\jvm-toolchain
+.\build.ps1
+```
+
+`build.ps1` does not call `podman.exe` or the Podman Machine. It writes `java21-21.0.13.json`, `maven3.9-3.9.16.json`, and `maven-central-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\jvm-toolchain` (override with `-RecipeDir`, on a local drive outside the kit) and prints ordered PowerShell registration commands:
+
+```powershell
+Set-Location -LiteralPath 'C:\Kits\jvm-toolchain'
+sandbox-container --container-toolchain add 'C:\Users\me\AppData\Local\jvm-toolchain\java21-21.0.13.json'
+sandbox-container --container-toolchain add 'C:\Users\me\AppData\Local\jvm-toolchain\maven3.9-3.9.16.json'
+
+# Optional (only if you want Maven Central downloads in mirror or provider mode):
+Set-Location -LiteralPath 'C:\Kits\jvm-toolchain'
+sandbox-container --container-mirror add 'C:\Users\me\AppData\Local\jvm-toolchain\maven-central-mirror-1.json'
+sandbox-container --container-mirror verify 'maven-central'
+```
+
+Run the commands as printed with any sandbox wrapper (`sandbox-container`, `claude-container`, `codex-container`, etc.), never from your home folder (`C:\Users\me`).
+
+If you recreate the Podman Machine, its toolchain and mirror libraries are removed: rerun `--container-install` / `--container-setup`, then register `java21`, `maven3.9`, and (optionally) `maven-central` again.
+
+### macOS (Apple Silicon Podman Machine)
+
+`build.sh` runs on macOS and normalizes `arm64` to `aarch64`. Because only `recipes/java21.x86_64.json` and `recipes/maven3.9.x86_64.json` are currently pinned and reviewed, running `./build.sh` on Apple Silicon exits cleanly before writing anything and lists `x86_64` as available. Once reviewed `recipes/java21.aarch64.json` and `recipes/maven3.9.aarch64.json` variants are added under `recipes/`, `./build.sh` will select them automatically without script changes.
+
+## Using Java and Maven inside a sandbox session
+
+Once registered, `java21` and `maven3.9` appear in `/toolchains/toolchains.md` and are added to `PATH` automatically in new sessions (`"default": true`). In an already-running session (or explicitly in any script), sourcing `/toolchains/maven3.9/env.sh` loads both `java21` and `maven3.9`:
+
+```bash
+. /toolchains/maven3.9/env.sh && java -version && mvn -v
+```
+
+Environment variables configured by the recipes:
+- `JAVA_HOME=/toolchains/java21`
+- `MAVEN_HOME=/toolchains/maven3.9`
+- `MAVEN_OPTS=-Dmaven.repo.local=/tmp/m2`
+
+**Harmless jansi warning:** Maven prints a jansi native-library warning on startup because `/tmp` is mounted `noexec` inside sandbox sessions; exit status and build output are unaffected.
+
+**Dependency downloads in `mirror` or `provider` mode:**
+- `maven3.9` declares `"registries": ["maven-central"]`. When you register `maven-central-mirror-1.json` (default name `maven-central`), new `mirror` and `provider` sessions automatically set `MAVEN_ARGS="--settings /opt/sandbox-egress/client/maven-settings.xml"` pointing Maven at the local mirror (`<mirrorOf>*</mirrorOf>`), even with `"default": false` on the mirror profile.
+- If you name your mirror profile something other than `maven-central` (for example `--mirror-name corporate-maven`), either pass `--mirror-default` or list it in your project's `.sandbox-mirrors.json`.
+- For private LAN Maven repositories (Artifactory, Nexus, Reposilite), adapt [mirrors/maven-central.json](mirrors/maven-central.json) with your HTTPS `base_url` and optional LAN `addresses`.
+
+## Verification and smoke tests
+
+### Session smoke tests
+
+Run inside a sandbox session started from this checkout (or any writable project directory):
+
+```bash
+# Offline session: verifies java21, maven3.9, JAVA_HOME, MAVEN_HOME, MAVEN_OPTS, javac and java
+bash tests/smoke-jvm.sh
+
+# Mirror or provider session (with maven-central mirror profile active):
+bash tests/smoke-maven-mirror.sh
+# Or with another Maven Central artifact:
+bash tests/smoke-maven-mirror.sh junit:junit:4.13.2
+```
+
+### Host unit tests
+
+On native Linux or standalone WSL2:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+If `/tmp` is world-writable and `$HOME/.cache` is unavailable or group-writable, set `JVM_TOOLCHAIN_TEST_TMPDIR` to a private `0700` directory before running `unittest`.
+
+On Windows PowerShell 5.1 or PowerShell 7:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\build_ps1_tests.ps1
+# Or with PowerShell 7:
+pwsh -NoProfile -File tests/build_ps1_tests.ps1
+```
+
+## Upgrading and rolling back
+
+- **Upgrading:** update this repository (`git pull`), rerun `./build.sh` or `.\build.ps1`, and run the printed `--container-toolchain add` commands (`java21`, then `maven3.9`) and optionally `--container-mirror add`.
+- **Rolling back:** register the previous `java21-<old-version>.json` and `maven3.9-<old-version>.json` files again in dependency order.
