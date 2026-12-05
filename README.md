@@ -1,6 +1,6 @@
 # jvm-toolchain
 
-A zero-build dual-architecture (`x86_64` and `aarch64`) JVM toolchain kit providing Java 21 (`Temurin 21.0.13`), Maven 3.9 (`3.9.16`), and the companion Maven Central dependency mirror profile for the sandbox toolchain and mirror libraries (`sandbox-container` and its sibling wrappers).
+A zero-build dual-architecture (`x86_64` and `aarch64`) JVM toolchain kit providing Java 21 (`Temurin 21.0.13`), Maven 3.9 (`3.9.16`), and the companion Maven Central dependency mirror profile for the sandbox toolchain and mirror libraries (`hull-core` and its sibling wrappers).
 
 All toolchain recipes extract directly from digest-pinned official OCI images (`docker.io/library/eclipse-temurin@sha256:0a3f329821dcadf54b2a3033a15e2e9f007069a9db43d7f51897e6b80e726b07` and `docker.io/library/maven@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320` for `x86_64`; `docker.io/library/eclipse-temurin@sha256:9919f7eb065001785f3c6491886b871385d9b9039f1c0efa0d0bb2c57b6e1b62` and `docker.io/library/maven@sha256:71a6832f657180ea206901ffc548c0e73a257cb09b4912619177586d0268d59c` for `aarch64`) without building any image on the host. `maven3.9` declares `"requires": ["java21"]` and `"registries": ["maven-central"]`.
 
@@ -15,14 +15,14 @@ All toolchain recipes extract directly from digest-pinned official OCI images (`
 
 ## Operators
 
-Every sandbox wrapper (`sandbox-container`, `claude-container`, `codex-container`, `opencode-container`, `pi-container`, or `antigravity-container`) shares one host toolchain library (`~/.local/share/sandbox-toolchains`) and one host mirror library (`~/.local/share/sandbox-mirrors`).
+Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-jade`, `hull-slate`, `hull-quartz`, or `hull-cobalt`) shares one host toolchain library (`~/.local/share/hull-toolchains`) and one host mirror library (`~/.local/share/hull-mirrors`).
 
 `build.sh` (Linux, standalone WSL2, macOS) and `build.ps1` (Windows PowerShell 5.1 and 7) install `java21-21.0.13.json`, `maven3.9-3.9.16.json`, and `maven-central-mirror-1.json` outside every session-writable workspace and never mutate either sandbox library directly. **Toolchain registration and mirror registration are separate operator decisions:**
 
-1. Register `java21`, then `maven3.9` with `--container-toolchain add` (dependency order is enforced by the wrappers because `maven3.9` requires `java21`).
-2. *(Optional)* Register `maven-central-mirror-1.json` with `--container-mirror add` if you want `mirror` or `provider` sessions to resolve dependencies from Maven Central (`https://repo1.maven.org/maven2/`).
+1. Register `java21`, then `maven3.9` with `--hull-toolchain add` (dependency order is enforced by the wrappers because `maven3.9` requires `java21`).
+2. *(Optional)* Register `maven-central-mirror-1.json` with `--hull-mirror add` if you want `mirror` or `provider` sessions to resolve dependencies from Maven Central (`https://repo1.maven.org/maven2/`).
 
-**Keep this kit and its output directory outside every sandbox workspace, and do not run `add` from your home directory (`~`).** Both `--container-toolchain add` and `--container-mirror add` refuse files inside the directory they run from (or inside its parent when setup saved the worktree scope). Always run the commands as printed by `build.sh` or `build.ps1`.
+**Keep this kit and its output directory outside every sandbox workspace, and do not run `add` from your home directory (`~`).** Both `--hull-toolchain add` and `--hull-mirror add` refuse files inside the directory they run from (or inside its parent when setup saved the worktree scope). Always run the commands as printed by `build.sh` or `build.ps1`.
 
 ### Linux and WSL2
 
@@ -33,11 +33,11 @@ Prerequisites:
   ```bash
   podman info --format '{{.Host.Security.Rootless}}'   # must print: true
   ```
-- a configured sandbox wrapper (`--container-setup`; `sandbox-ref-37+`, `sandbox-ref-38+` recommended for dependency mirrors);
+- a configured sandbox wrapper (`--hull-setup`; `hull-ref-1+`, `hull-ref-1+` recommended for dependency mirrors);
 - Python 3 (also required by the sandbox wrappers);
 - on standalone WSL2, keep this checkout and the recipe directory on the native WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c` (`drvfs`);
-- network access to Docker Hub during toolchain registration only (behind a TLS-intercepting proxy, enable host CA trust in `--container-setup`);
-- for `--container-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if your distribution created `~/.config` with `0775`).
+- network access to Docker Hub during toolchain registration only (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`);
+- for `--hull-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if your distribution created `~/.config` with `0775`).
 
 Install the JVM recipes and Maven Central mirror profile:
 
@@ -57,28 +57,28 @@ Useful options for `build.sh`:
 With the clone in `~/kits/jvm-toolchain`, `build.sh` prints dependency-ordered toolchain commands and separate optional mirror commands:
 
 ```bash
-cd /home/me/kits/jvm-toolchain && sandbox-container --container-toolchain add /home/me/.config/jvm-toolchain/java21-21.0.13.json
-cd /home/me/kits/jvm-toolchain && sandbox-container --container-toolchain add /home/me/.config/jvm-toolchain/maven3.9-3.9.16.json
+cd /home/me/kits/jvm-toolchain && hull-core --hull-toolchain add /home/me/.config/jvm-toolchain/java21-21.0.13.json
+cd /home/me/kits/jvm-toolchain && hull-core --hull-toolchain add /home/me/.config/jvm-toolchain/maven3.9-3.9.16.json
 
 # Optional (only if you want Maven Central downloads in mirror or provider mode):
-cd /home/me/kits/jvm-toolchain && sandbox-container --container-mirror add /home/me/.config/jvm-toolchain/maven-central-mirror-1.json
-sandbox-container --container-mirror verify maven-central
+cd /home/me/kits/jvm-toolchain && hull-core --hull-mirror add /home/me/.config/jvm-toolchain/maven-central-mirror-1.json
+hull-core --hull-mirror verify maven-central
 ```
 
-Any wrapper works in place of `sandbox-container`. If the kit is cloned directly inside `~` (`~/jvm-toolchain`), `build.sh` automatically prints `cd ~/jvm-toolchain/tests && ...` so `add` passes the writable-mount check even with worktree scope enabled.
+Any wrapper works in place of `hull-core`. If the kit is cloned directly inside `~` (`~/jvm-toolchain`), `build.sh` automatically prints `cd ~/jvm-toolchain/tests && ...` so `add` passes the writable-mount check even with worktree scope enabled.
 
 Managing the installed toolchains and mirror profile (**note reverse order for removal** because `maven3.9` requires `java21`):
 
 ```bash
-sandbox-container --container-toolchain list
-sandbox-container --container-toolchain verify java21
-sandbox-container --container-toolchain verify maven3.9
-sandbox-container --container-toolchain remove maven3.9
-sandbox-container --container-toolchain remove java21
+hull-core --hull-toolchain list
+hull-core --hull-toolchain verify java21
+hull-core --hull-toolchain verify maven3.9
+hull-core --hull-toolchain remove maven3.9
+hull-core --hull-toolchain remove java21
 
-sandbox-container --container-mirror list
-sandbox-container --container-mirror verify maven-central
-sandbox-container --container-mirror remove maven-central
+hull-core --hull-mirror list
+hull-core --hull-mirror verify maven-central
+hull-core --hull-mirror remove maven-central
 ```
 
 ### Windows (Podman Machine)
@@ -86,7 +86,7 @@ sandbox-container --container-mirror remove maven-central
 Use this workflow from Windows PowerShell when the sandbox runs in Podman Desktop's WSL-backed Podman Machine. If you run rootless Podman and a Linux wrapper natively inside a standalone WSL2 distribution instead, follow [Linux and WSL2](#linux-and-wsl2).
 
 Prerequisites:
-- a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--container-install` / `--container-setup`; `sandbox-ref-38+` recommended);
+- a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--hull-install` / `--hull-setup`; `hull-ref-1+` recommended);
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
 - this checkout and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
 - network access to Docker Hub from the machine during registration (behind a TLS-intercepting proxy, run `podman machine stop`, `podman machine set --import-native-ca`, `podman machine start` once).
@@ -103,28 +103,28 @@ cd C:\Kits\jvm-toolchain
 
 ```powershell
 Set-Location -LiteralPath 'C:\Kits\jvm-toolchain'
-sandbox-container --container-toolchain add 'C:\Users\me\AppData\Local\jvm-toolchain\java21-21.0.13.json'
-sandbox-container --container-toolchain add 'C:\Users\me\AppData\Local\jvm-toolchain\maven3.9-3.9.16.json'
+hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\jvm-toolchain\java21-21.0.13.json'
+hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\jvm-toolchain\maven3.9-3.9.16.json'
 
 # Optional (only if you want Maven Central downloads in mirror or provider mode):
 Set-Location -LiteralPath 'C:\Kits\jvm-toolchain'
-sandbox-container --container-mirror add 'C:\Users\me\AppData\Local\jvm-toolchain\maven-central-mirror-1.json'
-sandbox-container --container-mirror verify 'maven-central'
+hull-core --hull-mirror add 'C:\Users\me\AppData\Local\jvm-toolchain\maven-central-mirror-1.json'
+hull-core --hull-mirror verify 'maven-central'
 ```
 
-Run the commands as printed with any sandbox wrapper (`sandbox-container`, `claude-container`, `codex-container`, etc.), never from your home folder (`C:\Users\me`).
+Run the commands as printed with any sandbox wrapper (`hull-core`, `hull-amber`, `hull-jade`, etc.), never from your home folder (`C:\Users\me`).
 
-If you recreate the Podman Machine, its toolchain and mirror libraries are removed: rerun `--container-install` / `--container-setup`, then register `java21`, `maven3.9`, and (optionally) `maven-central` again.
+If you recreate the Podman Machine, its toolchain and mirror libraries are removed: rerun `--hull-install` / `--hull-setup`, then register `java21`, `maven3.9`, and (optionally) `maven-central` again.
 
 ### macOS (Apple Silicon Podman Machine)
 
 Both `x86_64` and `aarch64` are supported natively. On Apple Silicon Macs (`arm64`), `./build.sh` normalizes `arm64` to `aarch64` and installs `recipes/java21.aarch64.json` and `recipes/maven3.9.aarch64.json` alongside `mirrors/maven-central.json` without needing Podman on macOS.
 
 Prerequisites:
-- a running rootless `libkrun` Podman Machine configured with a sandbox wrapper (`--container-setup`; `sandbox-ref-47+` for the managed `~/.local/bin/<wrapper>` command on macOS, `sandbox-ref-48+` for SELinux `Enforcing` toolchain library support);
+- a running rootless `libkrun` Podman Machine configured with a sandbox wrapper (`--hull-setup`; `hull-ref-1+` for the managed `~/.local/bin/<wrapper>` command on macOS, `hull-ref-1+` for SELinux `Enforcing` toolchain library support);
 - keep this checkout and `--recipe-dir` under your shared Mac home directory (`~/kits/jvm-toolchain`, `~/.config/jvm-toolchain`) outside every sandbox workspace (and outside its parent if worktree scope is enabled);
-- for `--container-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if needed);
-- network access to Docker Hub from the Podman Machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--container-setup`).
+- for `--hull-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if needed);
+- network access to Docker Hub from the Podman Machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`).
 
 From your Mac terminal:
 
@@ -134,9 +134,9 @@ cd ~/kits/jvm-toolchain
 ./build.sh
 ```
 
-Then run the printed dependency-ordered `sandbox-container --container-toolchain add` commands (`java21`, then `maven3.9`) and optional `--container-mirror add` / `verify` commands directly from the Mac terminal (never from `~`). The macOS launcher enters the Podman Machine at the shared `/Users/<user>/...` path, pulls the pinned `linux/arm64/v8` images into the guest's toolchain library, and verifies `java -version` and `mvn -v` offline.
+Then run the printed dependency-ordered `hull-core --hull-toolchain add` commands (`java21`, then `maven3.9`) and optional `--hull-mirror add` / `verify` commands directly from the Mac terminal (never from `~`). The macOS launcher enters the Podman Machine at the shared `/Users/<user>/...` path, pulls the pinned `linux/arm64/v8` images into the guest's toolchain library, and verifies `java -version` and `mvn -v` offline.
 
-If you recreate the Podman Machine, its toolchain and mirror libraries are removed: rerun `--container-setup`, then register `java21`, `maven3.9`, and (optionally) `maven-central` again.
+If you recreate the Podman Machine, its toolchain and mirror libraries are removed: rerun `--hull-setup`, then register `java21`, `maven3.9`, and (optionally) `maven-central` again.
 
 ## Using Java and Maven inside a sandbox session
 
@@ -154,8 +154,8 @@ Environment variables configured by the recipes:
 **Harmless jansi warning:** Maven prints a jansi native-library warning on startup because `/tmp` is mounted `noexec` inside sandbox sessions; exit status and build output are unaffected.
 
 **Dependency downloads in `mirror` or `provider` mode:**
-- `maven3.9` declares `"registries": ["maven-central"]`. When you register `maven-central-mirror-1.json` (default name `maven-central`), new `mirror` and `provider` sessions automatically set `MAVEN_ARGS="--settings /opt/sandbox-egress/client/maven-settings.xml"` pointing Maven at the local mirror (`<mirrorOf>*</mirrorOf>`), even with `"default": false` on the mirror profile.
-- If you name your mirror profile something other than `maven-central` (for example `--mirror-name corporate-maven`), either pass `--mirror-default` or list it in your project's `.sandbox-mirrors.json`.
+- `maven3.9` declares `"registries": ["maven-central"]`. When you register `maven-central-mirror-1.json` (default name `maven-central`), new `mirror` and `provider` sessions automatically set `MAVEN_ARGS="--settings /opt/hull-egress/client/maven-settings.xml"` pointing Maven at the local mirror (`<mirrorOf>*</mirrorOf>`), even with `"default": false` on the mirror profile.
+- If you name your mirror profile something other than `maven-central` (for example `--mirror-name corporate-maven`), either pass `--mirror-default` or list it in your project's `.hull-mirrors.json`.
 - For private LAN Maven repositories (Artifactory, Nexus, Reposilite), adapt [mirrors/maven-central.json](mirrors/maven-central.json) with your HTTPS `base_url` and optional LAN `addresses`.
 
 ## Verification and smoke tests
@@ -194,5 +194,5 @@ pwsh -NoProfile -File tests/build_ps1_tests.ps1
 
 ## Upgrading and rolling back
 
-- **Upgrading:** update this repository (`git pull`), rerun `./build.sh` or `.\build.ps1`, and run the printed `--container-toolchain add` commands (`java21`, then `maven3.9`) and optionally `--container-mirror add`.
+- **Upgrading:** update this repository (`git pull`), rerun `./build.sh` or `.\build.ps1`, and run the printed `--hull-toolchain add` commands (`java21`, then `maven3.9`) and optionally `--hull-mirror add`.
 - **Rolling back:** register the previous `java21-<old-version>.json` and `maven3.9-<old-version>.json` files again in dependency order.

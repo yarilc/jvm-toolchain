@@ -6,7 +6,7 @@ kit (README.md, Operators: Windows (Podman Machine)).
 
 .DESCRIPTION
 Nothing is built: both recipes pin official OCI images by digest, and
---container-toolchain add pulls and extracts them on demand. The script copies
+--hull-toolchain add pulls and extracts them on demand. The script copies
 the architecture-matched java21 and maven3.9 recipes and the Maven Central
 mirror profile to the output directory; it needs neither podman.exe nor a
 running Podman machine. The sandbox reaches Windows files through drive letters
@@ -48,7 +48,7 @@ $ErrorActionPreference = 'Stop'
 $Toolchains = @('java21', 'maven3.9')
 $DefaultMirrorName = 'maven-central'
 $MaxProfileBytes = 65536
-$Wrappers = 'sandbox-container, claude-container, codex-container, opencode-container, pi-container or antigravity-container'
+$Wrappers = 'hull-core, hull-amber, hull-jade, hull-slate, hull-quartz or hull-cobalt'
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 function Exit-Build([string]$Message) {
@@ -315,14 +315,14 @@ if (-not $NoRegisterHint.IsPresent) {
     Write-Output ''
     Write-Output ("  Set-Location -LiteralPath '" + $quotedDir + "'")
     foreach ($item in $installedRecipes) {
-        Write-Output ("  sandbox-container --container-toolchain add '" + $item.Path.Replace("'", "''") + "'")
+        Write-Output ("  hull-core --hull-toolchain add '" + $item.Path.Replace("'", "''") + "'")
     }
     Write-Output ''
     Write-Output 'Optionally register and verify the Maven Central mirror profile (for mirror or provider mode):'
     Write-Output ''
     Write-Output ("  Set-Location -LiteralPath '" + $quotedDir + "'")
-    Write-Output ("  sandbox-container --container-mirror add '" + $mirrorProfile.Replace("'", "''") + "'")
-    Write-Output ("  sandbox-container --container-mirror verify '" + $MirrorName.Replace("'", "''") + "'")
+    Write-Output ("  hull-core --hull-mirror add '" + $mirrorProfile.Replace("'", "''") + "'")
+    Write-Output ("  hull-core --hull-mirror verify '" + $MirrorName.Replace("'", "''") + "'")
     Write-Output ''
     Write-Output 'Run registration commands as printed, not from your home directory: the wrappers refuse files inside the directory they run from.'
 }

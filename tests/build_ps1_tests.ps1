@@ -17,8 +17,8 @@ $mirrorFile = Join-Path (Join-Path $kit 'mirrors') 'maven-central.json'
 $onWindows = ([IO.Path]::DirectorySeparatorChar -eq '\')
 $tempRoot = if ($env:JVM_TOOLCHAIN_TEST_TMPDIR) {
     $env:JVM_TOOLCHAIN_TEST_TMPDIR
-} elseif ($env:SANDBOX_TEST_TMPDIR) {
-    $env:SANDBOX_TEST_TMPDIR
+} elseif ($env:HULL_TEST_TMPDIR) {
+    $env:HULL_TEST_TMPDIR
 } else {
     [IO.Path]::GetTempPath()
 }
@@ -127,13 +127,13 @@ Invoke-TestCase 'Default install writes all three exact files and ordered comman
     Confirm-Condition ($files.Count -eq 3) ('unexpected file count: ' + ($files -join ', '))
     $javaIdx = $r.Stdout.IndexOf('java21-21.0.13.json')
     $mavenIdx = $r.Stdout.IndexOf('maven3.9-3.9.16.json')
-    $javaAddIdx = $r.Stdout.IndexOf("--container-toolchain add '" + $javaOut.Replace("'", "''") + "'")
-    $mavenAddIdx = $r.Stdout.IndexOf("--container-toolchain add '" + $mavenOut.Replace("'", "''") + "'")
-    $mirrorAddIdx = $r.Stdout.IndexOf("--container-mirror add '" + $mirrorOut.Replace("'", "''") + "'")
+    $javaAddIdx = $r.Stdout.IndexOf("--hull-toolchain add '" + $javaOut.Replace("'", "''") + "'")
+    $mavenAddIdx = $r.Stdout.IndexOf("--hull-toolchain add '" + $mavenOut.Replace("'", "''") + "'")
+    $mirrorAddIdx = $r.Stdout.IndexOf("--hull-mirror add '" + $mirrorOut.Replace("'", "''") + "'")
     Confirm-Condition ($javaIdx -ge 0 -and $mavenIdx -gt $javaIdx) 'recipe list order wrong'
     Confirm-Condition ($javaAddIdx -ge 0 -and $mavenAddIdx -gt $javaAddIdx) 'java21 must be registered before maven3.9'
     Confirm-Condition ($mirrorAddIdx -gt $mavenAddIdx) 'mirror add must follow toolchain adds'
-    Confirm-Condition ($r.Stdout.Contains("sandbox-container --container-mirror verify 'maven-central'")) 'missing mirror verify'
+    Confirm-Condition ($r.Stdout.Contains("hull-core --hull-mirror verify 'maven-central'")) 'missing mirror verify'
 }
 
 Invoke-TestCase 'Custom -RecipeDir with spaces and apostrophe quotes properly' {
@@ -241,8 +241,8 @@ Invoke-TestCase 'Custom -MirrorName, -MirrorDefault, and -NoRegisterHint write L
     $parsed = [Text.Encoding]::UTF8.GetString($raw) | ConvertFrom-Json
     Confirm-Condition (($parsed.name -eq 'corporate-maven') -and ($parsed.default -eq $true)) 'custom fields mismatch'
     Confirm-Condition ($parsed.upstreams[0].base_url -eq 'https://repo1.maven.org/maven2/') 'base_url mismatch'
-    Confirm-Condition (-not $r.Stdout.Contains('--container-toolchain add')) 'toolchain hint not suppressed'
-    Confirm-Condition (-not $r.Stdout.Contains('--container-mirror add')) 'mirror hint not suppressed'
+    Confirm-Condition (-not $r.Stdout.Contains('--hull-toolchain add')) 'toolchain hint not suppressed'
+    Confirm-Condition (-not $r.Stdout.Contains('--hull-mirror add')) 'mirror hint not suppressed'
 }
 
 Invoke-TestCase 'Invalid -MirrorName is rejected before writing' {

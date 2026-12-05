@@ -34,7 +34,7 @@ def path_is_trusted(path):
 def trusted_temp_root():
     """Find a writable directory with trusted ancestors, or return None."""
     candidates = []
-    for var in ('JVM_TOOLCHAIN_TEST_TMPDIR', 'SANDBOX_TEST_TMPDIR'):
+    for var in ('JVM_TOOLCHAIN_TEST_TMPDIR', 'HULL_TEST_TMPDIR'):
         value = os.environ.get(var, '').strip()
         if value:
             candidates.append(Path(value))
@@ -83,7 +83,7 @@ class RecipeAndMirrorTests(unittest.TestCase):
             'path': '/usr/share/maven',
         }])
         self.assertTrue(any('jansi' in note for note in maven['notes']))
-        self.assertTrue(any('--container-mirror add <file>' in note for note in maven['notes']))
+        self.assertTrue(any('--hull-mirror add <file>' in note for note in maven['notes']))
 
     def test_aarch64_java21_and_maven39_recipes_are_pinned_schema_2(self):
         java_x86 = json.loads(JAVA_RECIPE.read_text(encoding='utf-8'))
@@ -192,13 +192,13 @@ class BuildShTests(unittest.TestCase):
             sorted(p.name for p in out_dir.iterdir()),
             ['java21-21.0.13.json', 'maven-central-mirror-1.json', 'maven3.9-3.9.16.json'],
         )
-        java_idx = result.stdout.find('--container-toolchain add ' + str(java_out))
-        maven_idx = result.stdout.find('--container-toolchain add ' + str(maven_out))
-        mirror_idx = result.stdout.find('--container-mirror add ' + str(mirror_out))
+        java_idx = result.stdout.find('--hull-toolchain add ' + str(java_out))
+        maven_idx = result.stdout.find('--hull-toolchain add ' + str(maven_out))
+        mirror_idx = result.stdout.find('--hull-mirror add ' + str(mirror_out))
         self.assertGreater(java_idx, -1)
         self.assertGreater(maven_idx, java_idx)
         self.assertGreater(mirror_idx, maven_idx)
-        self.assertIn('sandbox-container --container-mirror verify maven-central', result.stdout)
+        self.assertIn('hull-core --hull-mirror verify maven-central', result.stdout)
 
     def test_xdg_config_home_and_custom_recipe_dir_with_special_chars(self):
         work = self.require_trusted_work()
@@ -317,8 +317,8 @@ class BuildShTests(unittest.TestCase):
         result = self.run_build('--arch', 'x86_64', script=kit_copy / 'build.sh', env=self.base_env(home))
         self.assertEqual(result.returncode, 0, result.stderr)
         expected_cd = f'cd {kit_copy / "tests"} && '
-        self.assertEqual(result.stdout.count(expected_cd + 'sandbox-container --container-toolchain add'), 2)
-        self.assertIn(expected_cd + 'sandbox-container --container-mirror add', result.stdout)
+        self.assertEqual(result.stdout.count(expected_cd + 'hull-core --hull-toolchain add'), 2)
+        self.assertIn(expected_cd + 'hull-core --hull-mirror add', result.stdout)
 
     def test_custom_mirror_name_default_and_no_register_hint(self):
         work = self.require_trusted_work()
@@ -337,8 +337,8 @@ class BuildShTests(unittest.TestCase):
         self.assertEqual(data['name'], 'corporate-maven')
         self.assertIs(data['default'], True)
         self.assertEqual(data['upstreams'][0]['base_url'], 'https://repo1.maven.org/maven2/')
-        self.assertNotIn('--container-toolchain add', result.stdout)
-        self.assertNotIn('--container-mirror add', result.stdout)
+        self.assertNotIn('--hull-toolchain add', result.stdout)
+        self.assertNotIn('--hull-mirror add', result.stdout)
 
     def test_rejects_invalid_mirror_name_without_writing(self):
         work = self.require_trusted_work()
@@ -417,7 +417,7 @@ class SmokeScriptTests(unittest.TestCase):
     def test_smoke_jvm_reports_missing_toolchains_with_no_leftovers(self):
         workspace = self.work / 'ws-missing'
         workspace.mkdir()
-        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'SANDBOX_TOOLCHAINS_MOUNT': str(self.work / 'missing')}
+        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HULL_TOOLCHAINS_MOUNT': str(self.work / 'missing')}
         result = subprocess.run(['bash', str(ROOT / 'tests/smoke-jvm.sh')], cwd=str(workspace),
                                 env=env, capture_output=True, text=True, timeout=30)
         self.assertNotEqual(result.returncode, 0)
@@ -429,7 +429,7 @@ class SmokeScriptTests(unittest.TestCase):
         tc_root = self.make_fake_toolchains()
         workspace = self.work / 'ws-ok'
         workspace.mkdir()
-        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'SANDBOX_TOOLCHAINS_MOUNT': str(tc_root)}
+        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HULL_TOOLCHAINS_MOUNT': str(tc_root)}
         result = subprocess.run(['bash', str(ROOT / 'tests/smoke-jvm.sh')], cwd=str(workspace),
                                 env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -448,7 +448,7 @@ class SmokeScriptTests(unittest.TestCase):
         settings.write_text(
             '<?xml version="1.0" encoding="UTF-8"?>\n'
             '<settings><mirrors><mirror>'
-            '<id>sandbox-dependency-mirror</id>'
+            '<id>hull-dependency-mirror</id>'
             '<mirrorOf>*</mirrorOf>'
             '<url>http://127.0.0.1:18081/mirror/maven-central/central/</url>'
             '</mirror></mirrors></settings>\n',
@@ -456,8 +456,8 @@ class SmokeScriptTests(unittest.TestCase):
         )
         base = {
             'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
-            'SANDBOX_TOOLCHAINS_MOUNT': str(tc_root),
-            'SANDBOX_MAVEN_SETTINGS': str(settings),
+            'HULL_TOOLCHAINS_MOUNT': str(tc_root),
+            'HULL_MAVEN_SETTINGS': str(settings),
         }
 
         no_args = subprocess.run(['bash', str(ROOT / 'tests/smoke-maven-mirror.sh')], cwd=str(workspace),
@@ -497,11 +497,11 @@ class ReadmeTests(unittest.TestCase):
             'aarch64',
             './build.sh',
             '.\\build.ps1',
-            '--container-toolchain add',
-            '--container-toolchain remove maven3.9',
-            '--container-toolchain remove java21',
-            '--container-mirror add',
-            '--container-mirror verify maven-central',
+            '--hull-toolchain add',
+            '--hull-toolchain remove maven3.9',
+            '--hull-toolchain remove java21',
+            '--hull-mirror add',
+            '--hull-mirror verify maven-central',
             'jansi',
             'MAVEN_ARGS',
             'tests/smoke-jvm.sh',
@@ -510,8 +510,8 @@ class ReadmeTests(unittest.TestCase):
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected, text)
-        self.assertLess(text.index('--container-toolchain remove maven3.9'),
-                        text.index('--container-toolchain remove java21'))
+        self.assertLess(text.index('--hull-toolchain remove maven3.9'),
+                        text.index('--hull-toolchain remove java21'))
         self.assertNotIn('cd ~ &&', text)
         self.assertNotIn('cd "$HOME" &&', text)
 

@@ -29,15 +29,15 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 project_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-toolchains_root=${SANDBOX_TOOLCHAINS_MOUNT:-/toolchains}
+toolchains_root=${HULL_TOOLCHAINS_MOUNT:-/toolchains}
 java_env=$toolchains_root/java21/env.sh
 maven_env=$toolchains_root/maven3.9/env.sh
 
 if [[ ! -r "$java_env" ]]; then
-    fail "java21 toolchain is unavailable ($java_env not found). Register java21-<version>.json first with --container-toolchain add on the host (see README.md)."
+    fail "java21 toolchain is unavailable ($java_env not found). Register java21-<version>.json first with --hull-toolchain add on the host (see README.md)."
 fi
 if [[ ! -r "$maven_env" ]]; then
-    fail "maven3.9 toolchain is unavailable ($maven_env not found). Register maven3.9-<version>.json after java21 with --container-toolchain add on the host (see README.md)."
+    fail "maven3.9 toolchain is unavailable ($maven_env not found). Register maven3.9-<version>.json after java21 with --hull-toolchain add on the host (see README.md)."
 fi
 
 arch_raw=$(uname -m)
