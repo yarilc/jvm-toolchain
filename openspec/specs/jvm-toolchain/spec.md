@@ -18,7 +18,7 @@ The project SHALL publish schema 2 recipes `recipes/java21.<arch>.json` and `rec
 - **THEN** both conform to sandbox toolchain schema 2, pin the verified `linux/arm64/v8` manifests `docker.io/library/eclipse-temurin@sha256:9919f7eb065001785f3c6491886b871385d9b9039f1c0efa0d0bb2c57b6e1b62` and `docker.io/library/maven@sha256:71a6832f657180ea206901ffc548c0e73a257cb09b4912619177586d0268d59c`, and keep the same versions, environment, dependencies, registries, notes, and checks as the `x86_64` recipes
 
 #### Scenario: Register both toolchains in dependency order
-- **WHEN** an operator runs the printed `--container-toolchain add` commands for `java21` then `maven3.9` with any shared wrapper
+- **WHEN** an operator runs the printed `--hull-toolchain add` commands for `java21` then `maven3.9` with any shared wrapper
 - **THEN** `/toolchains/java21` and `/toolchains/maven3.9` are installed, verified offline against the runtime image, and listed in `/toolchains/toolchains.md`
 
 ### Requirement: Publish a companion Maven Central mirror profile
@@ -56,19 +56,19 @@ The project SHALL ship `mirrors/maven-central.json` conforming to sandbox mirror
 - **THEN** the script exits nonzero before creating or modifying any file and reports an actionable diagnostic
 
 ### Requirement: Print ordered separate registration commands
-Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print all installed file paths and shell-quoted registration commands from the kit directory (or `tests/` when the kit's parent contains the output directory): first `--container-toolchain add` for `java21` then `maven3.9`, and separately optional `--container-mirror add` and `verify` commands for the mirror profile. Neither script SHALL mutate sandbox libraries.
+Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print all installed file paths and shell-quoted registration commands from the kit directory (or `tests/` when the kit's parent contains the output directory): first `--hull-toolchain add` for `java21` then `maven3.9`, and separately optional `--hull-mirror add` and `verify` commands for the mirror profile. Neither script SHALL mutate sandbox libraries.
 
 #### Scenario: Printed commands on Linux or WSL2
 - **WHEN** `./build.sh` succeeds with the kit at `~/kits/jvm-toolchain`
-- **THEN** stdout prints `cd <kit> && sandbox-container --container-toolchain add <java21>` before `maven3.9`, followed separately by `cd <kit> && sandbox-container --container-mirror add <mirror-profile>` and `sandbox-container --container-mirror verify maven-central`
+- **THEN** stdout prints `cd <kit> && hull-core --hull-toolchain add <java21>` before `maven3.9`, followed separately by `cd <kit> && hull-core --hull-mirror add <mirror-profile>` and `hull-core --hull-mirror verify maven-central`
 
 #### Scenario: Kit cloned directly in the home directory
 - **WHEN** the kit's parent directory contains the output directory (for example `~/jvm-toolchain` or `C:\Users\me\jvm-toolchain` with the default recipe directory)
-- **THEN** every printed registration command enters the kit's `tests` directory so both `--container-toolchain add` and `--container-mirror add` pass the wrappers' writable-mount check even with worktree scope enabled
+- **THEN** every printed registration command enters the kit's `tests` directory so both `--hull-toolchain add` and `--hull-mirror add` pass the wrappers' writable-mount check even with worktree scope enabled
 
 #### Scenario: Printed commands on Windows
 - **WHEN** `.\build.ps1` succeeds
-- **THEN** stdout prints PowerShell commands using `Set-Location -LiteralPath '...'` and single-quoted Windows paths (with apostrophes doubled) for `java21`, then `maven3.9`, and separately for optional `--container-mirror add` and `verify`
+- **THEN** stdout prints PowerShell commands using `Set-Location -LiteralPath '...'` and single-quoted Windows paths (with apostrophes doubled) for `java21`, then `maven3.9`, and separately for optional `--hull-mirror add` and `verify`
 
 #### Scenario: Registration hint suppressed or script failed
 - **WHEN** `--no-register-hint`/`-NoRegisterHint` is passed or either script exits nonzero
@@ -83,7 +83,7 @@ Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print 
 
 #### Scenario: Operator checks macOS Apple Silicon status
 - **WHEN** an operator reads the macOS section of `README.md`
-- **THEN** it documents `recipes/java21.aarch64.json` and `recipes/maven3.9.aarch64.json` as reviewed and pinned, explains that `./build.sh` normalizes `arm64` to `aarch64` natively from the Mac terminal, and shows running the printed dependency-ordered `sandbox-container --container-toolchain add` and optional `--container-mirror add`/`verify` commands directly from the Mac terminal against a shared checkout under `$HOME`
+- **THEN** it documents `recipes/java21.aarch64.json` and `recipes/maven3.9.aarch64.json` as reviewed and pinned, explains that `./build.sh` normalizes `arm64` to `aarch64` natively from the Mac terminal, and shows running the printed dependency-ordered `hull-core --hull-toolchain add` and optional `--hull-mirror add`/`verify` commands directly from the Mac terminal against a shared checkout under `$HOME`
 
 ### Requirement: Verify JVM offline and Maven mirror in a session
 The project SHALL provide LF-encoded `tests/smoke-jvm.sh` and `tests/smoke-maven-mirror.sh`. `tests/smoke-jvm.sh` SHALL verify `/toolchains/java21/env.sh`, `/toolchains/maven3.9/env.sh`, pinned Java and Maven versions, configured env vars, and offline `javac`/`java` execution, cleaning up on exit. `tests/smoke-maven-mirror.sh` SHALL verify `MAVEN_ARGS`, `maven-settings.xml`, and Maven Central resolution through the local mirror.
@@ -98,4 +98,4 @@ The project SHALL provide LF-encoded `tests/smoke-jvm.sh` and `tests/smoke-maven
 
 #### Scenario: Mirror smoke test resolves a Maven Central artifact
 - **WHEN** a developer runs `bash tests/smoke-maven-mirror.sh [groupId:artifactId:version]` in a `mirror` or `provider` session with an active Maven Central mirror profile
-- **THEN** it verifies `MAVEN_ARGS` and `/opt/sandbox-egress/client/maven-settings.xml` point at `http://127.0.0.1:18081/mirror/`, compiles a temporary Maven project against the requested artifact using an isolated local repository, exits `0`, and removes its temporary workspace directory
+- **THEN** it verifies `MAVEN_ARGS` and `/opt/hull-egress/client/maven-settings.xml` point at `http://127.0.0.1:18081/mirror/`, compiles a temporary Maven project against the requested artifact using an isolated local repository, exits `0`, and removes its temporary workspace directory

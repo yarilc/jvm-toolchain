@@ -36,7 +36,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-toolchains_root=${SANDBOX_TOOLCHAINS_MOUNT:-/toolchains}
+toolchains_root=${HULL_TOOLCHAINS_MOUNT:-/toolchains}
 java_env=$toolchains_root/java21/env.sh
 maven_env=$toolchains_root/maven3.9/env.sh
 
@@ -52,7 +52,7 @@ fi
 
 command -v mvn >/dev/null 2>&1 || fail "mvn is not on PATH after sourcing $maven_env."
 
-settings_file=${SANDBOX_MAVEN_SETTINGS:-/opt/sandbox-egress/client/maven-settings.xml}
+settings_file=${HULL_MAVEN_SETTINGS:-/opt/hull-egress/client/maven-settings.xml}
 case "${MAVEN_ARGS:-}" in
     *"--settings $settings_file"*) ;;
     *) fail "MAVEN_ARGS does not point to $settings_file (got: ${MAVEN_ARGS:-<unset>}). Start a mirror or provider session with an active Maven Central mirror profile (see README.md)." ;;
