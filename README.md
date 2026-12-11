@@ -196,3 +196,28 @@ pwsh -NoProfile -File tests/build_ps1_tests.ps1
 
 - **Upgrading:** update this repository (`git pull`), rerun `./build.sh` or `.\build.ps1`, and run the printed `--hull-toolchain add` commands (`java21`, then `maven3.9`) and optionally `--hull-mirror add`.
 - **Rolling back:** register the previous `java21-<old-version>.json` and `maven3.9-<old-version>.json` files again in dependency order.
+
+## Releases
+
+Each kit version is published as a GitHub Release of
+[`yarilc/jvm-toolchain`](https://github.com/yarilc/jvm-toolchain/releases) with a source
+archive in two formats (`jvm-toolchain-vX.Y.Z.tar.gz` and `.zip`), `SHA256SUMS` and
+a build provenance attestation for each file. Download the archive and
+`SHA256SUMS`, then verify them before use:
+
+```bash
+sha256sum -c --ignore-missing SHA256SUMS
+gh attestation verify jvm-toolchain-vX.Y.Z.tar.gz --repo yarilc/jvm-toolchain
+```
+
+The archive holds the files an operator needs to build and register the
+toolchain; tests, planning files and CI configuration stay in the repository.
+
+Before a version is tagged, an operator runs the offline smoke tests
+(`tests/smoke-jvm.sh`) in Hull sessions on x86_64 and on aarch64 and records both runs in
+`release-smoke.json`, committing only that file on the tested commit. The
+release workflow publishes nothing unless that record confirms the tagged
+version on both architectures with no other change since the tested commit.
+Mirror smoke tests are manual checks outside this gate. The shared release
+files come from hull-core; see its `docs/propagation.md`, section "Toolchain
+kits".

@@ -1,0 +1,1 @@
+{"name": "jvm-toolchain", "smoke": ["tests/smoke-jvm.sh"]}
