@@ -55,13 +55,13 @@ class RecipeAndMirrorTests(unittest.TestCase):
         java = json.loads(JAVA_RECIPE.read_text(encoding='utf-8'))
         self.assertEqual(java['schema'], 2)
         self.assertEqual(java['name'], 'java21')
-        self.assertEqual(java['version'], '21.0.13')
+        self.assertEqual(java['version'], '21.0.13.1')
         self.assertIs(java['default'], True)
         self.assertEqual(java['path'], ['bin'])
         self.assertEqual(java['env'], {'JAVA_HOME': {'toolchain': ''}})
         self.assertEqual(java['check'], ['java', '-version'])
         self.assertEqual(java['sources'], [{
-            'image': 'docker.io/library/eclipse-temurin@sha256:0a3f329821dcadf54b2a3033a15e2e9f007069a9db43d7f51897e6b80e726b07',
+            'image': 'docker.io/library/eclipse-temurin@sha256:e96f80a2a47215f3bab2927bbdae032cbd0bee7a402a5efd0a6b55e8dc55771a',
             'path': '/opt/java/openjdk',
         }])
 
@@ -89,7 +89,7 @@ class RecipeAndMirrorTests(unittest.TestCase):
         java_x86 = json.loads(JAVA_RECIPE.read_text(encoding='utf-8'))
         java_arm = json.loads(JAVA_ARM64_RECIPE.read_text(encoding='utf-8'))
         self.assertEqual(java_arm['sources'], [{
-            'image': 'docker.io/library/eclipse-temurin@sha256:9919f7eb065001785f3c6491886b871385d9b9039f1c0efa0d0bb2c57b6e1b62',
+            'image': 'docker.io/library/eclipse-temurin@sha256:d0f10a14974ebf2f1902a4d1930a30e88f852a41766fbe8468e18b4b4f346dec',
             'path': '/opt/java/openjdk',
         }])
         for key in ('schema', 'name', 'version', 'path', 'env', 'check', 'default'):
@@ -180,7 +180,7 @@ class BuildShTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
         out_dir = home / '.config/jvm-toolchain'
-        java_out = out_dir / 'java21-21.0.13.json'
+        java_out = out_dir / 'java21-21.0.13.1.json'
         maven_out = out_dir / 'maven3.9-3.9.16.json'
         mirror_out = out_dir / 'maven-central-mirror-1.json'
         self.assertTrue(out_dir.is_dir())
@@ -190,7 +190,7 @@ class BuildShTests(unittest.TestCase):
         self.assertEqual(mirror_out.read_bytes(), MIRROR_PROFILE.read_bytes())
         self.assertEqual(
             sorted(p.name for p in out_dir.iterdir()),
-            ['java21-21.0.13.json', 'maven-central-mirror-1.json', 'maven3.9-3.9.16.json'],
+            ['java21-21.0.13.1.json', 'maven-central-mirror-1.json', 'maven3.9-3.9.16.json'],
         )
         java_idx = result.stdout.find('--hull-toolchain add ' + str(java_out))
         maven_idx = result.stdout.find('--hull-toolchain add ' + str(maven_out))
@@ -210,14 +210,14 @@ class BuildShTests(unittest.TestCase):
         env['XDG_CONFIG_HOME'] = str(xdg)
         result = self.run_build('--arch', 'amd64', env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue((xdg / 'jvm-toolchain/java21-21.0.13.json').is_file())
+        self.assertTrue((xdg / 'jvm-toolchain/java21-21.0.13.1.json').is_file())
         self.assertTrue((xdg / 'jvm-toolchain/maven3.9-3.9.16.json').is_file())
         self.assertTrue((xdg / 'jvm-toolchain/maven-central-mirror-1.json').is_file())
 
         spaced = work / "operator's jvm dir"
         result = self.run_build('--arch', 'x64', '--recipe-dir', str(spaced), env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("operator'\"'\"'s jvm dir/java21-21.0.13.json", result.stdout)
+        self.assertIn("operator'\"'\"'s jvm dir/java21-21.0.13.1.json", result.stdout)
         self.assertIn("operator'\"'\"'s jvm dir/maven3.9-3.9.16.json", result.stdout)
         self.assertIn("operator'\"'\"'s jvm dir/maven-central-mirror-1.json", result.stdout)
 
@@ -225,11 +225,11 @@ class BuildShTests(unittest.TestCase):
         work = self.require_trusted_work()
         out_dir = work / 'out'
         out_dir.mkdir(mode=0o700)
-        for name in ('java21-21.0.13.json', 'maven3.9-3.9.16.json', 'maven-central-mirror-1.json'):
+        for name in ('java21-21.0.13.1.json', 'maven3.9-3.9.16.json', 'maven-central-mirror-1.json'):
             (out_dir / name).write_text('{"stale": true}\n', encoding='utf-8')
         result = self.run_build('--arch', 'x86_64', '--recipe-dir', str(out_dir), env=self.base_env(work))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((out_dir / 'java21-21.0.13.json').read_bytes(), JAVA_RECIPE.read_bytes())
+        self.assertEqual((out_dir / 'java21-21.0.13.1.json').read_bytes(), JAVA_RECIPE.read_bytes())
         self.assertEqual((out_dir / 'maven3.9-3.9.16.json').read_bytes(), MAVEN_RECIPE.read_bytes())
         self.assertEqual((out_dir / 'maven-central-mirror-1.json').read_bytes(), MIRROR_PROFILE.read_bytes())
         self.assertEqual(len(list(out_dir.iterdir())), 3)
@@ -241,7 +241,7 @@ class BuildShTests(unittest.TestCase):
                 out_dir = work / f'out-{arch_arg}'
                 result = self.run_build('--arch', arch_arg, '--recipe-dir', str(out_dir), env=self.base_env(work))
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual((out_dir / 'java21-21.0.13.json').read_bytes(), JAVA_ARM64_RECIPE.read_bytes())
+                self.assertEqual((out_dir / 'java21-21.0.13.1.json').read_bytes(), JAVA_ARM64_RECIPE.read_bytes())
                 self.assertEqual((out_dir / 'maven3.9-3.9.16.json').read_bytes(), MAVEN_ARM64_RECIPE.read_bytes())
                 self.assertEqual((out_dir / 'maven-central-mirror-1.json').read_bytes(), MIRROR_PROFILE.read_bytes())
                 self.assertIn('; aarch64;', result.stdout)
@@ -368,7 +368,7 @@ class SmokeScriptTests(unittest.TestCase):
         fake_java = java_bin / 'java'
         fake_java.write_text(
             '#!/bin/sh\n'
-            'if [ "$1" = "-version" ]; then echo \'openjdk version "21.0.13" 2026-10-20\' >&2; exit 0; fi\n'
+            'if [ "$1" = "-version" ]; then echo \'openjdk version "21.0.13.1" 2026-10-20\' >&2; exit 0; fi\n'
             'if [ "$1" = "-cp" ] && [ "$3" = "Smoke" ]; then echo jvm-smoke-ok; exit 0; fi\n'
             'exit 1\n',
             encoding='utf-8',
@@ -378,7 +378,7 @@ class SmokeScriptTests(unittest.TestCase):
         fake_javac = java_bin / 'javac'
         fake_javac.write_text(
             '#!/bin/sh\n'
-            'if [ "$1" = "-version" ]; then echo "javac 21.0.13"; exit 0; fi\n'
+            'if [ "$1" = "-version" ]; then echo "javac 21.0.13.1"; exit 0; fi\n'
             '[ -f "$1" ] && exit 0\n'
             'exit 1\n',
             encoding='utf-8',
@@ -433,7 +433,7 @@ class SmokeScriptTests(unittest.TestCase):
         result = subprocess.run(['bash', str(ROOT / 'tests/smoke-jvm.sh')], cwd=str(workspace),
                                 env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('JVM offline smoke test passed (java21 21.0.13, maven3.9 3.9.16).', result.stdout)
+        self.assertIn('JVM offline smoke test passed (java21 21.0.13.1, maven3.9 3.9.16).', result.stdout)
         self.assertEqual(list(workspace.iterdir()), [])
 
     def test_smoke_maven_mirror_checks_settings_and_cleans_up(self):
@@ -492,7 +492,7 @@ class ReadmeTests(unittest.TestCase):
             'recipes/maven3.9.x86_64.json',
             'recipes/java21.aarch64.json',
             'recipes/maven3.9.aarch64.json',
-            '9919f7eb065001785f3c6491886b871385d9b9039f1c0efa0d0bb2c57b6e1b62',
+            'd0f10a14974ebf2f1902a4d1930a30e88f852a41766fbe8468e18b4b4f346dec',
             '71a6832f657180ea206901ffc548c0e73a257cb09b4912619177586d0268d59c',
             'aarch64',
             './build.sh',

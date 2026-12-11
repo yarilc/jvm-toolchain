@@ -117,7 +117,7 @@ Invoke-TestCase 'Default install writes all three exact files and ordered comman
     $r = Invoke-BuildScript $buildScript '-Arch x86_64' @{ LOCALAPPDATA = $localAppData }
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
     $outDir = Join-Path $localAppData 'jvm-toolchain'
-    $javaOut = Join-Path $outDir 'java21-21.0.13.json'
+    $javaOut = Join-Path $outDir 'java21-21.0.13.1.json'
     $mavenOut = Join-Path $outDir 'maven3.9-3.9.16.json'
     $mirrorOut = Join-Path $outDir 'maven-central-mirror-1.json'
     Confirm-ByteEqual ([IO.File]::ReadAllBytes($javaOut)) $expectedJava 'java21 bytes differ'
@@ -125,7 +125,7 @@ Invoke-TestCase 'Default install writes all three exact files and ordered comman
     Confirm-ByteEqual ([IO.File]::ReadAllBytes($mirrorOut)) $expectedMirror 'mirror bytes differ'
     $files = @(Get-ChildItem -LiteralPath $outDir -Force | ForEach-Object { $_.Name } | Sort-Object)
     Confirm-Condition ($files.Count -eq 3) ('unexpected file count: ' + ($files -join ', '))
-    $javaIdx = $r.Stdout.IndexOf('java21-21.0.13.json')
+    $javaIdx = $r.Stdout.IndexOf('java21-21.0.13.1.json')
     $mavenIdx = $r.Stdout.IndexOf('maven3.9-3.9.16.json')
     $javaAddIdx = $r.Stdout.IndexOf("--hull-toolchain add '" + $javaOut.Replace("'", "''") + "'")
     $mavenAddIdx = $r.Stdout.IndexOf("--hull-toolchain add '" + $mavenOut.Replace("'", "''") + "'")
@@ -141,7 +141,7 @@ Invoke-TestCase 'Custom -RecipeDir with spaces and apostrophe quotes properly' {
     $outDir = Join-Path $work "operator's jvm dir"
     $r = Invoke-BuildScript $buildScript ('-Arch amd64 -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
-    Confirm-Condition (Test-Path -LiteralPath (Join-Path $outDir 'java21-21.0.13.json') -PathType Leaf) 'java21 missing'
+    Confirm-Condition (Test-Path -LiteralPath (Join-Path $outDir 'java21-21.0.13.1.json') -PathType Leaf) 'java21 missing'
     Confirm-Condition (Test-Path -LiteralPath (Join-Path $outDir 'maven3.9-3.9.16.json') -PathType Leaf) 'maven3.9 missing'
     Confirm-Condition (Test-Path -LiteralPath (Join-Path $outDir 'maven-central-mirror-1.json') -PathType Leaf) 'mirror missing'
     Confirm-Condition ($r.Stdout.Contains("operator''s jvm dir")) ('apostrophe not doubled: ' + $r.Stdout)
@@ -151,12 +151,12 @@ Invoke-TestCase 'Atomic reinstall replaces all three stale files cleanly' {
     param($work)
     $outDir = Join-Path $work 'out'
     [void][IO.Directory]::CreateDirectory($outDir)
-    foreach ($name in @('java21-21.0.13.json', 'maven3.9-3.9.16.json', 'maven-central-mirror-1.json')) {
+    foreach ($name in @('java21-21.0.13.1.json', 'maven3.9-3.9.16.json', 'maven-central-mirror-1.json')) {
         [IO.File]::WriteAllText((Join-Path $outDir $name), '{"stale": true}')
     }
     $r = Invoke-BuildScript $buildScript ('-Arch x64 -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
-    Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'java21-21.0.13.json'))) $expectedJava 'java21 stale'
+    Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'java21-21.0.13.1.json'))) $expectedJava 'java21 stale'
     Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'maven3.9-3.9.16.json'))) $expectedMaven 'maven3.9 stale'
     Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'maven-central-mirror-1.json'))) $expectedMirror 'mirror stale'
     $files = @(Get-ChildItem -LiteralPath $outDir -Force | ForEach-Object { $_.Name })
@@ -169,7 +169,7 @@ Invoke-TestCase 'aarch64 and arm64 select exact aarch64 recipes' {
         $outDir = Join-Path $work ('out-' + $archArg)
         $r = Invoke-BuildScript $buildScript ('-Arch ' + $archArg + ' -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
         Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
-        Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'java21-21.0.13.json'))) $expectedJavaArm64 ('java21 arm64 bytes differ for ' + $archArg)
+        Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'java21-21.0.13.1.json'))) $expectedJavaArm64 ('java21 arm64 bytes differ for ' + $archArg)
         Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'maven3.9-3.9.16.json'))) $expectedMavenArm64 ('maven arm64 bytes differ for ' + $archArg)
         Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'maven-central-mirror-1.json'))) $expectedMirror 'mirror bytes differ'
     }

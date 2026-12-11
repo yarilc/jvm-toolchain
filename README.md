@@ -1,15 +1,15 @@
 # jvm-toolchain
 
-A zero-build dual-architecture (`x86_64` and `aarch64`) JVM toolchain kit providing Java 21 (`Temurin 21.0.13`), Maven 3.9 (`3.9.16`), and the companion Maven Central dependency mirror profile for the sandbox toolchain and mirror libraries (`hull-core` and its sibling wrappers).
+A zero-build dual-architecture (`x86_64` and `aarch64`) JVM toolchain kit providing Java 21 (`Temurin 21.0.13.1`), Maven 3.9 (`3.9.16`), and the companion Maven Central dependency mirror profile for the sandbox toolchain and mirror libraries (`hull-core` and its sibling wrappers).
 
-All toolchain recipes extract directly from digest-pinned official OCI images (`docker.io/library/eclipse-temurin@sha256:0a3f329821dcadf54b2a3033a15e2e9f007069a9db43d7f51897e6b80e726b07` and `docker.io/library/maven@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320` for `x86_64`; `docker.io/library/eclipse-temurin@sha256:9919f7eb065001785f3c6491886b871385d9b9039f1c0efa0d0bb2c57b6e1b62` and `docker.io/library/maven@sha256:71a6832f657180ea206901ffc548c0e73a257cb09b4912619177586d0268d59c` for `aarch64`) without building any image on the host. `maven3.9` declares `"requires": ["java21"]` and `"registries": ["maven-central"]`.
+All toolchain recipes extract directly from digest-pinned official OCI images (`docker.io/library/eclipse-temurin@sha256:e96f80a2a47215f3bab2927bbdae032cbd0bee7a402a5efd0a6b55e8dc55771a` and `docker.io/library/maven@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320` for `x86_64`; `docker.io/library/eclipse-temurin@sha256:d0f10a14974ebf2f1902a4d1930a30e88f852a41766fbe8468e18b4b4f346dec` and `docker.io/library/maven@sha256:71a6832f657180ea206901ffc548c0e73a257cb09b4912619177586d0268d59c` for `aarch64`) without building any image on the host. `maven3.9` declares `"requires": ["java21"]` and `"registries": ["maven-central"]`.
 
 ## Architecture status
 
 | Target Linux architecture | Recipes | Status |
 | --- | --- | --- |
-| `x86_64` (`amd64`) | `recipes/java21.x86_64.json`, `recipes/maven3.9.x86_64.json` | Reviewed and pinned (`21.0.13`, `3.9.16`) |
-| `aarch64` (`arm64`) | `recipes/java21.aarch64.json`, `recipes/maven3.9.aarch64.json` | Reviewed and pinned (`21.0.13`, `3.9.16`) |
+| `x86_64` (`amd64`) | `recipes/java21.x86_64.json`, `recipes/maven3.9.x86_64.json` | Reviewed and pinned (`21.0.13.1`, `3.9.16`) |
+| `aarch64` (`arm64`) | `recipes/java21.aarch64.json`, `recipes/maven3.9.aarch64.json` | Reviewed and pinned (`21.0.13.1`, `3.9.16`) |
 
 `build.sh` and `build.ps1` auto-detect the host architecture (normalizing `amd64`/`x64` to `x86_64` and `arm64` to `aarch64`) and accept `--arch` / `-Arch`. Unsupported architectures (such as `riscv64`) exit nonzero before writing anything and list `aarch64, x86_64` as available.
 
@@ -17,7 +17,7 @@ All toolchain recipes extract directly from digest-pinned official OCI images (`
 
 Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-jade`, `hull-slate`, `hull-quartz`, or `hull-cobalt`) shares one host toolchain library (`~/.local/share/hull-toolchains`) and one host mirror library (`~/.local/share/hull-mirrors`).
 
-`build.sh` (Linux, standalone WSL2, macOS) and `build.ps1` (Windows PowerShell 5.1 and 7) install `java21-21.0.13.json`, `maven3.9-3.9.16.json`, and `maven-central-mirror-1.json` outside every session-writable workspace and never mutate either sandbox library directly. **Toolchain registration and mirror registration are separate operator decisions:**
+`build.sh` (Linux, standalone WSL2, macOS) and `build.ps1` (Windows PowerShell 5.1 and 7) install `java21-21.0.13.1.json`, `maven3.9-3.9.16.json`, and `maven-central-mirror-1.json` outside every session-writable workspace and never mutate either sandbox library directly. **Toolchain registration and mirror registration are separate operator decisions:**
 
 1. Register `java21`, then `maven3.9` with `--hull-toolchain add` (dependency order is enforced by the wrappers because `maven3.9` requires `java21`).
 2. *(Optional)* Register `maven-central-mirror-1.json` with `--hull-mirror add` if you want `mirror` or `provider` sessions to resolve dependencies from Maven Central (`https://repo1.maven.org/maven2/`).
@@ -57,7 +57,7 @@ Useful options for `build.sh`:
 With the clone in `~/kits/jvm-toolchain`, `build.sh` prints dependency-ordered toolchain commands and separate optional mirror commands:
 
 ```bash
-cd /home/me/kits/jvm-toolchain && hull-core --hull-toolchain add /home/me/.config/jvm-toolchain/java21-21.0.13.json
+cd /home/me/kits/jvm-toolchain && hull-core --hull-toolchain add /home/me/.config/jvm-toolchain/java21-21.0.13.1.json
 cd /home/me/kits/jvm-toolchain && hull-core --hull-toolchain add /home/me/.config/jvm-toolchain/maven3.9-3.9.16.json
 
 # Optional (only if you want Maven Central downloads in mirror or provider mode):
@@ -99,11 +99,11 @@ cd C:\Kits\jvm-toolchain
 .\build.ps1
 ```
 
-`build.ps1` does not call `podman.exe` or the Podman Machine. It writes `java21-21.0.13.json`, `maven3.9-3.9.16.json`, and `maven-central-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\jvm-toolchain` (override with `-RecipeDir`, on a local drive outside the kit) and prints ordered PowerShell registration commands:
+`build.ps1` does not call `podman.exe` or the Podman Machine. It writes `java21-21.0.13.1.json`, `maven3.9-3.9.16.json`, and `maven-central-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\jvm-toolchain` (override with `-RecipeDir`, on a local drive outside the kit) and prints ordered PowerShell registration commands:
 
 ```powershell
 Set-Location -LiteralPath 'C:\Kits\jvm-toolchain'
-hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\jvm-toolchain\java21-21.0.13.json'
+hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\jvm-toolchain\java21-21.0.13.1.json'
 hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\jvm-toolchain\maven3.9-3.9.16.json'
 
 # Optional (only if you want Maven Central downloads in mirror or provider mode):

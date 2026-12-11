@@ -1,10 +1,10 @@
 {
   "schema": 2,
   "name": "java21",
-  "version": "21.0.13",
+  "version": "21.0.13.1",
   "sources": [
     {
-      "image": "docker.io/library/eclipse-temurin@sha256:9919f7eb065001785f3c6491886b871385d9b9039f1c0efa0d0bb2c57b6e1b62",
+      "image": "docker.io/library/eclipse-temurin@sha256:d0f10a14974ebf2f1902a4d1930a30e88f852a41766fbe8468e18b4b4f346dec",
       "path": "/opt/java/openjdk"
     }
   ],
