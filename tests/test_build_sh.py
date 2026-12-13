@@ -10,6 +10,9 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+KIT = 'jvm-toolchain'
+VERSION = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
+MAINTAINERS = '\n## Maintainers: working from a clone\n'
 BUILD_SH = ROOT / 'build.sh'
 JAVA_RECIPE = ROOT / 'recipes/java21.x86_64.json'
 MAVEN_RECIPE = ROOT / 'recipes/maven3.9.x86_64.json'
@@ -320,6 +323,23 @@ class BuildShTests(unittest.TestCase):
         self.assertEqual(result.stdout.count(expected_cd + 'hull-core --hull-toolchain add'), 2)
         self.assertIn(expected_cd + 'hull-core --hull-mirror add', result.stdout)
 
+    def test_kit_in_home_without_tests_directory_is_refused(self):
+        work = self.require_trusted_work()
+        home = work / 'home'
+        home.mkdir(mode=0o700)
+        kit_copy = home / f'{KIT}-v{VERSION}'
+        (kit_copy / 'recipes').mkdir(parents=True)
+        (kit_copy / 'mirrors').mkdir(parents=True)
+        shutil.copy2(BUILD_SH, kit_copy / 'build.sh')
+        shutil.copy2(JAVA_RECIPE, kit_copy / 'recipes/java21.x86_64.json')
+        shutil.copy2(MAVEN_RECIPE, kit_copy / 'recipes/maven3.9.x86_64.json')
+        shutil.copy2(MIRROR_PROFILE, kit_copy / 'mirrors/maven-central.json')
+        result = self.run_build('--arch', 'x86_64', script=kit_copy / 'build.sh', env=self.base_env(home))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(f'the kit has no tests directory ({kit_copy / "tests"}); move the kit into a subdirectory '
+                      'such as ~/kits/ and run the build again', result.stderr)
+        self.assertEqual(sorted(path.name for path in home.iterdir()), [kit_copy.name])
+
     def test_custom_mirror_name_default_and_no_register_hint(self):
         work = self.require_trusted_work()
         out_dir = work / 'custom-mirror'
@@ -514,6 +534,46 @@ class ReadmeTests(unittest.TestCase):
                         text.index('--hull-toolchain remove java21'))
         self.assertNotIn('cd ~ &&', text)
         self.assertNotIn('cd "$HOME" &&', text)
+
+
+    def test_readme_installs_the_release_of_version(self):
+        text = (ROOT / 'README.md').read_text(encoding='utf-8')
+        operator, heading, maintainers = text.partition(MAINTAINERS)
+        self.assertTrue(heading, 'missing maintainer section')
+        for repo_only in ('git clone', 'git pull', 'tests/', 'tests\\', 'unittest', 'this checkout'):
+            with self.subTest(repo_only=repo_only):
+                self.assertNotIn(repo_only, operator)
+        self.assertIn(f'git clone https://github.com/yarilc/{KIT}.git', maintainers)
+        self.assertIn('git pull', maintainers)
+        download = f'https://github.com/yarilc/{KIT}/releases/download/v{VERSION}/'
+        attestation = f'--signer-workflow yarilc/{KIT}/.github/workflows/release.yml'
+        sections = {
+            '### Linux and WSL2': (f'{download}{KIT}-v{VERSION}.tar.gz', f"grep ' {KIT}-v{VERSION}.tar.gz$' SHA256SUMS | sha256sum -c -",
+                                   f'tar -xzf {KIT}-v{VERSION}.tar.gz', f'cd ~/kits/{KIT}-v{VERSION}'),
+            '### Windows (Podman Machine)': (f'{download}{KIT}-v{VERSION}.zip', 'Get-FileHash', 'Unblock-File',
+                                             f'Expand-Archive -LiteralPath {KIT}-v{VERSION}.zip -DestinationPath C:\\Kits',
+                                             f'Set-Location -LiteralPath C:\\Kits\\{KIT}-v{VERSION}'),
+            '### macOS (Apple Silicon Podman Machine)': (f'{download}{KIT}-v{VERSION}.tar.gz',
+                                                         f"grep ' {KIT}-v{VERSION}.tar.gz$' SHA256SUMS | shasum -a 256 -c -",
+                                                         f'cd ~/kits/{KIT}-v{VERSION}'),
+        }
+        headings = list(sections)
+        for index, title in enumerate(headings):
+            start = operator.index(title + '\n')
+            end = operator.index('\n## ', start)
+            if index + 1 < len(headings):
+                end = min(end, operator.index(headings[index + 1] + '\n'))
+            section = operator[start:end]
+            for expected in ('#### Install from a release', f'{download}SHA256SUMS', 'gh attestation verify',
+                             attestation, *sections[title]):
+                with self.subTest(section=title, expected=expected):
+                    self.assertIn(expected, section)
+        for expected in (f'cd /home/me/kits/{KIT}-v{VERSION} && hull-core --hull-toolchain add',
+                         f"Set-Location -LiteralPath 'C:\\Kits\\{KIT}-v{VERSION}'",
+                         'does not prove where the archive came from', '## Upgrading and rolling back',
+                         'hull-core --hull-toolchain verify java21', 'hull-core --hull-toolchain verify maven3.9'):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, operator)
 
 
 if __name__ == '__main__':

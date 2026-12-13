@@ -24,6 +24,16 @@ Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-cobalt`, `hull-jade`, `h
 
 **Keep this kit and its output directory outside every sandbox workspace, and do not run `add` from your home directory (`~`).** Both `--hull-toolchain add` and `--hull-mirror add` refuse files inside the directory they run from (or inside its parent when setup saved the worktree scope). Always run the commands as printed by `build.sh` or `build.ps1`.
 
+### Releases
+
+Install the kit from its [GitHub Releases](https://github.com/yarilc/jvm-toolchain/releases), not from a clone: `main` can hold changes that no release has smoke-tested yet. Each release publishes the kit in two formats, `jvm-toolchain-vX.Y.Z.tar.gz` and `jvm-toolchain-vX.Y.Z.zip`, with `SHA256SUMS` and a build provenance attestation for each archive. The archive holds everything the operator steps below use; tests, planning files and CI configuration stay in the repository.
+
+The steps below install version `1.0.0`, the version of this README. Before you run the archive's files, verify both:
+- **Checksum:** detects a damaged or incomplete download.
+- **Attestation:** `gh attestation verify` checks, with the [GitHub CLI](https://cli.github.com/), that the archive was built by this repository's release workflow. If you cannot install the GitHub CLI, the checksum alone still detects a damaged download, but it does not prove where the archive came from.
+
+Each archive extracts into its own versioned directory, such as `jvm-toolchain-v1.0.0/`. Extract it under a kit directory such as `~/kits/` or `C:\Kits\`, never directly in your home directory: `build.sh` and `build.ps1` stop there and ask you to move the kit into a subdirectory.
+
 ### Linux and WSL2
 
 Use this workflow on a native Linux host or inside a standalone WSL2 Linux distribution (for example Ubuntu in WSL2) that runs its own rootless Podman engine and Linux sandbox wrapper. If you run the sandbox from Windows PowerShell with Podman Desktop's WSL-backed Podman Machine instead, follow [Windows (Podman Machine)](#windows-podman-machine).
@@ -35,15 +45,28 @@ Prerequisites:
   ```
 - a configured sandbox wrapper (`--hull-setup`);
 - Python 3 (also required by the sandbox wrappers);
-- on standalone WSL2, keep this checkout and the recipe directory on the native WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c` (`drvfs`);
+- on standalone WSL2, keep the kit and the recipe directory on the native WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c` (`drvfs`);
 - network access to Docker Hub during toolchain registration only (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`);
 - for `--hull-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if your distribution created `~/.config` with `0775`).
+
+#### Install from a release
+
+Download the release into `~/kits`, verify it and extract it:
+
+```bash
+mkdir -p ~/kits && cd ~/kits
+curl -fLO https://github.com/yarilc/jvm-toolchain/releases/download/v1.0.0/jvm-toolchain-v1.0.0.tar.gz
+curl -fLO https://github.com/yarilc/jvm-toolchain/releases/download/v1.0.0/SHA256SUMS
+grep ' jvm-toolchain-v1.0.0.tar.gz$' SHA256SUMS | sha256sum -c -
+gh attestation verify jvm-toolchain-v1.0.0.tar.gz --repo yarilc/jvm-toolchain \
+  --signer-workflow yarilc/jvm-toolchain/.github/workflows/release.yml
+tar -xzf jvm-toolchain-v1.0.0.tar.gz
+```
 
 Install the JVM recipes and Maven Central mirror profile:
 
 ```bash
-git clone https://github.com/yarilc/jvm-toolchain.git ~/kits/jvm-toolchain
-cd ~/kits/jvm-toolchain
+cd ~/kits/jvm-toolchain-v1.0.0
 ./build.sh
 ```
 
@@ -54,18 +77,18 @@ Useful options for `build.sh`:
 - `--mirror-default`: set `"default": true` on the installed mirror profile (default: `false`; when named `maven-central`, the default `maven3.9` toolchain selects it automatically in `mirror` and `provider` sessions).
 - `--no-register-hint`: omit installed paths and registration commands from stdout.
 
-With the clone in `~/kits/jvm-toolchain`, `build.sh` prints dependency-ordered toolchain commands and separate optional mirror commands:
+With the kit in `~/kits/jvm-toolchain-v1.0.0`, `build.sh` prints dependency-ordered toolchain commands and separate optional mirror commands:
 
 ```bash
-cd /home/me/kits/jvm-toolchain && hull-core --hull-toolchain add /home/me/.config/jvm-toolchain/java21-21.0.13.1.json
-cd /home/me/kits/jvm-toolchain && hull-core --hull-toolchain add /home/me/.config/jvm-toolchain/maven3.9-3.9.16.json
+cd /home/me/kits/jvm-toolchain-v1.0.0 && hull-core --hull-toolchain add /home/me/.config/jvm-toolchain/java21-21.0.13.1.json
+cd /home/me/kits/jvm-toolchain-v1.0.0 && hull-core --hull-toolchain add /home/me/.config/jvm-toolchain/maven3.9-3.9.16.json
 
 # Optional (only if you want Maven Central downloads in mirror or provider mode):
-cd /home/me/kits/jvm-toolchain && hull-core --hull-mirror add /home/me/.config/jvm-toolchain/maven-central-mirror-1.json
+cd /home/me/kits/jvm-toolchain-v1.0.0 && hull-core --hull-mirror add /home/me/.config/jvm-toolchain/maven-central-mirror-1.json
 hull-core --hull-mirror verify maven-central
 ```
 
-Any wrapper works in place of `hull-core`. If the kit is cloned directly inside `~` (`~/jvm-toolchain`), `build.sh` automatically prints `cd ~/jvm-toolchain/tests && ...` so `add` passes the writable-mount check even with worktree scope enabled.
+Any wrapper works in place of `hull-core`.
 
 Managing the installed toolchains and mirror profile (**note reverse order for removal** because `maven3.9` requires `java21`):
 
@@ -88,26 +111,46 @@ Use this workflow from Windows PowerShell when the sandbox runs in Podman Deskto
 Prerequisites:
 - a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--hull-install` / `--hull-setup`);
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
-- this checkout and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
+- the kit and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
 - network access to Docker Hub from the machine during registration (behind a TLS-intercepting proxy, run `podman machine stop`, `podman machine set --import-native-ca`, `podman machine start` once).
 
-From PowerShell in this checkout on a local drive:
+#### Install from a release
+
+From PowerShell, download the release into `C:\Kits`, compare the archive with its `SHA256SUMS` line, verify its attestation and extract it:
 
 ```powershell
-git clone https://github.com/yarilc/jvm-toolchain.git C:\Kits\jvm-toolchain
-cd C:\Kits\jvm-toolchain
+New-Item -ItemType Directory -Force -Path C:\Kits | Out-Null
+Set-Location -LiteralPath C:\Kits
+Invoke-WebRequest -UseBasicParsing -OutFile jvm-toolchain-v1.0.0.zip -Uri https://github.com/yarilc/jvm-toolchain/releases/download/v1.0.0/jvm-toolchain-v1.0.0.zip
+Invoke-WebRequest -UseBasicParsing -OutFile SHA256SUMS -Uri https://github.com/yarilc/jvm-toolchain/releases/download/v1.0.0/SHA256SUMS
+$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath jvm-toolchain-v1.0.0.zip).Hash.ToLowerInvariant()
+if (-not (Get-Content -LiteralPath SHA256SUMS | Where-Object { $_ -eq "$hash  jvm-toolchain-v1.0.0.zip" })) { throw 'jvm-toolchain-v1.0.0.zip does not match SHA256SUMS' }
+gh attestation verify jvm-toolchain-v1.0.0.zip --repo yarilc/jvm-toolchain --signer-workflow yarilc/jvm-toolchain/.github/workflows/release.yml
+Expand-Archive -LiteralPath jvm-toolchain-v1.0.0.zip -DestinationPath C:\Kits
+```
+
+If you downloaded the archive with a browser instead, Windows marks the extracted scripts as downloaded from the internet and `RemoteSigned` refuses to run them. After verifying the archive, unblock them once:
+
+```powershell
+Get-ChildItem -LiteralPath C:\Kits\jvm-toolchain-v1.0.0 -Recurse | Unblock-File
+```
+
+Then build from the extracted directory:
+
+```powershell
+Set-Location -LiteralPath C:\Kits\jvm-toolchain-v1.0.0
 .\build.ps1
 ```
 
 `build.ps1` does not call `podman.exe` or the Podman Machine. It writes `java21-21.0.13.1.json`, `maven3.9-3.9.16.json`, and `maven-central-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\jvm-toolchain` (override with `-RecipeDir`, on a local drive outside the kit) and prints ordered PowerShell registration commands:
 
 ```powershell
-Set-Location -LiteralPath 'C:\Kits\jvm-toolchain'
+Set-Location -LiteralPath 'C:\Kits\jvm-toolchain-v1.0.0'
 hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\jvm-toolchain\java21-21.0.13.1.json'
 hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\jvm-toolchain\maven3.9-3.9.16.json'
 
 # Optional (only if you want Maven Central downloads in mirror or provider mode):
-Set-Location -LiteralPath 'C:\Kits\jvm-toolchain'
+Set-Location -LiteralPath 'C:\Kits\jvm-toolchain-v1.0.0'
 hull-core --hull-mirror add 'C:\Users\me\AppData\Local\jvm-toolchain\maven-central-mirror-1.json'
 hull-core --hull-mirror verify 'maven-central'
 ```
@@ -124,15 +167,28 @@ Both `x86_64` and `aarch64` are supported natively. On Apple Silicon Macs (`arm6
 
 Prerequisites:
 - a running rootless `libkrun` Podman Machine configured with a sandbox wrapper (`--hull-setup`);
-- keep this checkout and `--recipe-dir` under your shared Mac home directory (`~/kits/jvm-toolchain`, `~/.config/jvm-toolchain`) outside every sandbox workspace (and outside its parent if worktree scope is enabled);
+- keep the kit and `--recipe-dir` under your shared Mac home directory (`~/kits/jvm-toolchain-v1.0.0`, `~/.config/jvm-toolchain`) outside every sandbox workspace (and outside its parent if worktree scope is enabled);
 - for `--hull-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if needed);
 - network access to Docker Hub from the Podman Machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`).
 
-From your Mac terminal:
+#### Install from a release
+
+From your Mac terminal, download the release into `~/kits`, verify it and extract it (macOS uses `shasum -a 256` for the checksum):
 
 ```bash
-git clone https://github.com/yarilc/jvm-toolchain.git ~/kits/jvm-toolchain
-cd ~/kits/jvm-toolchain
+mkdir -p ~/kits && cd ~/kits
+curl -fLO https://github.com/yarilc/jvm-toolchain/releases/download/v1.0.0/jvm-toolchain-v1.0.0.tar.gz
+curl -fLO https://github.com/yarilc/jvm-toolchain/releases/download/v1.0.0/SHA256SUMS
+grep ' jvm-toolchain-v1.0.0.tar.gz$' SHA256SUMS | shasum -a 256 -c -
+gh attestation verify jvm-toolchain-v1.0.0.tar.gz --repo yarilc/jvm-toolchain \
+  --signer-workflow yarilc/jvm-toolchain/.github/workflows/release.yml
+tar -xzf jvm-toolchain-v1.0.0.tar.gz
+```
+
+Then build from the extracted directory:
+
+```bash
+cd ~/kits/jvm-toolchain-v1.0.0
 ./build.sh
 ```
 
@@ -160,11 +216,36 @@ Environment variables configured by the recipes:
 - If you name your mirror profile something other than `maven-central` (for example `--mirror-name corporate-maven`), either pass `--mirror-default` or list it in your project's `.hull-mirrors.json`.
 - For private LAN Maven repositories (Artifactory, Nexus, Reposilite), adapt [mirrors/maven-central.json](mirrors/maven-central.json) with your HTTPS `base_url` and optional LAN `addresses`.
 
-## Verification and smoke tests
+## Verifying an installation
+
+After registration, check the toolchains from the host with any wrapper:
+
+```bash
+hull-core --hull-toolchain verify java21
+hull-core --hull-toolchain verify maven3.9
+```
+
+Inside a new session, `. /toolchains/maven3.9/env.sh && java -version && mvn -v` runs offline.
+
+## Upgrading and rolling back
+
+- **Upgrading:** install the new release next to the current one, as in your platform's section, for example into `~/kits/jvm-toolchain-vX.Y.Z/` or `C:\Kits\jvm-toolchain-vX.Y.Z\`. Run its `./build.sh` or `.\build.ps1` and the printed `--hull-toolchain add` commands (`java21`, then `maven3.9`) and optionally `--hull-mirror add`. The new versions replace `java21` and `maven3.9` atomically. Keep the previous directory until you no longer need to roll back, then delete it with its archive.
+- **Rolling back:** in the previous version's directory, run `./build.sh` or `.\build.ps1` again with the same options, then its printed `--hull-toolchain add` commands, `java21` then `maven3.9`. This registers the previous recipes again.
+
+## Maintainers: working from a clone
+
+Kit maintainers work from a clone of `main`, which can hold unreleased changes:
+
+```bash
+git clone https://github.com/yarilc/jvm-toolchain.git ~/kits/jvm-toolchain
+cd ~/kits/jvm-toolchain
+```
+
+Update the clone with `git pull`. Build and register from the clone as an operator does from a release. If the kit is cloned directly inside `~` (`~/jvm-toolchain`), `build.sh` automatically prints `cd ~/jvm-toolchain/tests && ...` so `add` passes the writable-mount check even with worktree scope enabled.
 
 ### Session smoke tests
 
-Run inside a sandbox session started from this checkout (or any writable project directory):
+Run inside a sandbox session started from the clone (or any writable project directory holding it):
 
 ```bash
 # Offline session: verifies java21, maven3.9, JAVA_HOME, MAVEN_HOME, MAVEN_OPTS, javac and java
@@ -194,26 +275,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\build_ps1_tests.ps1
 pwsh -NoProfile -File tests/build_ps1_tests.ps1
 ```
 
-## Upgrading and rolling back
+### Releasing
 
-- **Upgrading:** update this repository (`git pull`), rerun `./build.sh` or `.\build.ps1`, and run the printed `--hull-toolchain add` commands (`java21`, then `maven3.9`) and optionally `--hull-mirror add`.
-- **Rolling back:** register the previous `java21-<old-version>.json` and `maven3.9-<old-version>.json` files again in dependency order.
-
-## Releases
-
-Each kit version is published as a GitHub Release of
-[`yarilc/jvm-toolchain`](https://github.com/yarilc/jvm-toolchain/releases) with a source
-archive in two formats (`jvm-toolchain-vX.Y.Z.tar.gz` and `.zip`), `SHA256SUMS` and
-a build provenance attestation for each file. Download the archive and
-`SHA256SUMS`, then verify them before use:
-
-```bash
-sha256sum -c --ignore-missing SHA256SUMS
-gh attestation verify jvm-toolchain-vX.Y.Z.tar.gz --repo yarilc/jvm-toolchain
-```
-
-The archive holds the files an operator needs to build and register the
-toolchain; tests, planning files and CI configuration stay in the repository.
+A release bumps `VERSION` and updates this README's release names and download paths to the new version in the same commit: the release packaging refuses a README that names another version.
 
 Before a version is tagged, an operator runs the offline smoke tests
 (`tests/smoke-jvm.sh`) in Hull sessions on x86_64 and on aarch64 and records both runs in
