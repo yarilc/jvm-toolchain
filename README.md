@@ -15,7 +15,7 @@ All toolchain recipes extract directly from digest-pinned official OCI images (`
 
 ## Operators
 
-Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-jade`, `hull-slate`, `hull-quartz`, or `hull-cobalt`) shares one host toolchain library (`~/.local/share/hull-toolchains`) and one host mirror library (`~/.local/share/hull-mirrors`).
+Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-opal`, `hull-quartz`, or `hull-slate`) shares one host toolchain library (`~/.local/share/hull-toolchains`) and one host mirror library (`~/.local/share/hull-mirrors`).
 
 `build.sh` (Linux, standalone WSL2, macOS) and `build.ps1` (Windows PowerShell 5.1 and 7) install `java21-21.0.13.1.json`, `maven3.9-3.9.16.json`, and `maven-central-mirror-1.json` outside every session-writable workspace and never mutate either sandbox library directly. **Toolchain registration and mirror registration are separate operator decisions:**
 
@@ -33,7 +33,7 @@ Prerequisites:
   ```bash
   podman info --format '{{.Host.Security.Rootless}}'   # must print: true
   ```
-- a configured sandbox wrapper (`--hull-setup`; `hull-ref-1+`, `hull-ref-1+` recommended for dependency mirrors);
+- a configured sandbox wrapper (`--hull-setup`);
 - Python 3 (also required by the sandbox wrappers);
 - on standalone WSL2, keep this checkout and the recipe directory on the native WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c` (`drvfs`);
 - network access to Docker Hub during toolchain registration only (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`);
@@ -86,7 +86,7 @@ hull-core --hull-mirror remove maven-central
 Use this workflow from Windows PowerShell when the sandbox runs in Podman Desktop's WSL-backed Podman Machine. If you run rootless Podman and a Linux wrapper natively inside a standalone WSL2 distribution instead, follow [Linux and WSL2](#linux-and-wsl2).
 
 Prerequisites:
-- a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--hull-install` / `--hull-setup`; `hull-ref-1+` recommended);
+- a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--hull-install` / `--hull-setup`);
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
 - this checkout and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
 - network access to Docker Hub from the machine during registration (behind a TLS-intercepting proxy, run `podman machine stop`, `podman machine set --import-native-ca`, `podman machine start` once).
@@ -123,7 +123,7 @@ If you recreate the Podman Machine, its toolchain and mirror libraries are remov
 Both `x86_64` and `aarch64` are supported natively. On Apple Silicon Macs (`arm64`), `./build.sh` normalizes `arm64` to `aarch64` and installs `recipes/java21.aarch64.json` and `recipes/maven3.9.aarch64.json` alongside `mirrors/maven-central.json` without needing Podman on macOS.
 
 Prerequisites:
-- a running rootless `libkrun` Podman Machine configured with a sandbox wrapper (`--hull-setup`; `hull-ref-1+` for the managed `~/.local/bin/<wrapper>` command on macOS, `hull-ref-1+` for SELinux `Enforcing` toolchain library support);
+- a running rootless `libkrun` Podman Machine configured with a sandbox wrapper (`--hull-setup`);
 - keep this checkout and `--recipe-dir` under your shared Mac home directory (`~/kits/jvm-toolchain`, `~/.config/jvm-toolchain`) outside every sandbox workspace (and outside its parent if worktree scope is enabled);
 - for `--hull-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if needed);
 - network access to Docker Hub from the Podman Machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`).
