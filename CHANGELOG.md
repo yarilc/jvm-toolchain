@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The `maven3.9` recipes need a Hull release whose sessions provide the guest cache `/hull-cache` and the per-session scratch `/hull-scratch` (hull-core `hull-ref-18` and later; the README names the first Hull product release that includes them once it is published). `MAVEN_OPTS` is now `-Dmaven.repo.local=/hull-cache/maven/repository -Djava.io.tmpdir=/hull-scratch`: the local repository is kept across sessions of the same project instead of the session's 128 MiB `/tmp`, and Maven's temporary files go to the executable scratch, so jansi loads its native library and the startup warning is gone. `java21` is unchanged. The smoke tests stop with a pointer to the README prerequisites in a session that lacks the two directories.
 - The README installs, upgrades and rolls back the kit from its verified GitHub Release, extracted under `~/kits/` or `C:\Kits\`, instead of a clone of `main`. Cloning, smoke tests and host unit tests moved to the section "Maintainers: working from a clone".
 - When the kit has no `tests/` directory to register from, `build.sh` and `build.ps1` now tell the operator to move the kit into a subdirectory such as `~/kits/` or `C:\Kits\`, instead of cloning it again.
 - The release packaging (hull-core `kit-ref-4`) refuses a README whose release archive names or download paths name another version than `VERSION`, or that names no archive of `VERSION`.

@@ -2,7 +2,8 @@
 # Offline smoke test for the Java 21 and Maven 3.9 sandbox toolchains inside a
 # sandbox session.
 #
-# Run inside an offline sandbox session from a writable workspace directory:
+# Run inside an offline sandbox session from a writable workspace directory, in a
+# Hull release whose sessions provide /hull-cache and /hull-scratch:
 #   bash tests/smoke-jvm.sh
 set -Eeuo pipefail
 
@@ -29,6 +30,12 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 project_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+# The maven3.9 recipe keeps the local repository in /hull-cache and the JVM temporary
+# directory in /hull-scratch, which Hull sessions provide from the release that added them.
+if [[ "${HULL_CACHE_DIR:-}" != /hull-cache || "${HULL_SCRATCH_DIR:-}" != /hull-scratch ]]; then
+    fail 'requires a Hull release whose sessions set HULL_CACHE_DIR=/hull-cache and HULL_SCRATCH_DIR=/hull-scratch; see the README prerequisites'
+fi
+
 toolchains_root=${HULL_TOOLCHAINS_MOUNT:-/toolchains}
 java_env=$toolchains_root/java21/env.sh
 maven_env=$toolchains_root/maven3.9/env.sh
@@ -68,7 +75,8 @@ done
 
 [[ "${JAVA_HOME:-}" == "$toolchains_root/java21" ]] || fail "Expected JAVA_HOME=$toolchains_root/java21, got: ${JAVA_HOME:-<unset>}"
 [[ "${MAVEN_HOME:-}" == "$toolchains_root/maven3.9" ]] || fail "Expected MAVEN_HOME=$toolchains_root/maven3.9, got: ${MAVEN_HOME:-<unset>}"
-[[ "${MAVEN_OPTS:-}" == '-Dmaven.repo.local=/tmp/m2' ]] || fail "Expected MAVEN_OPTS=-Dmaven.repo.local=/tmp/m2, got: ${MAVEN_OPTS:-<unset>}"
+expected_opts='-Dmaven.repo.local=/hull-cache/maven/repository -Djava.io.tmpdir=/hull-scratch'
+[[ "${MAVEN_OPTS:-}" == "$expected_opts" ]] || fail "Expected MAVEN_OPTS=$expected_opts, got: ${MAVEN_OPTS:-<unset>}"
 
 java_out=$(java -version 2>&1) || fail "java -version failed."
 case "$java_out" in
@@ -86,6 +94,11 @@ mvn_out=$(mvn -v 2>&1) || fail "mvn -v failed."
 case "$mvn_out" in
     *"Apache Maven $expected_maven"*) ;;
     *) fail "Expected Apache Maven $expected_maven from $maven_recipe, got: $mvn_out" ;;
+esac
+# With the JVM temporary directory on the executable /hull-scratch, jansi loads its native library.
+case "$mvn_out" in
+    *'Failed to load native library'*|*UnsatisfiedLinkError*)
+        fail "mvn -v could not load its native console library: $mvn_out" ;;
 esac
 
 work=$(mktemp -d "$PWD/.jvm-smoke.XXXXXX") || fail "Could not create a temporary directory in $PWD."

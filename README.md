@@ -44,6 +44,7 @@ Prerequisites:
   podman info --format '{{.Host.Security.Rootless}}'   # must print: true
   ```
 - a configured sandbox wrapper (`--hull-setup`);
+- a Hull release whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the `maven3.9` recipe keeps its repository and temporary files (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Python 3 (also required by the sandbox wrappers);
 - on standalone WSL2, keep the kit and the recipe directory on the native WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c` (`drvfs`);
 - network access to Docker Hub during toolchain registration only (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`);
@@ -110,6 +111,7 @@ Use this workflow from Windows PowerShell when the sandbox runs in Podman Deskto
 
 Prerequisites:
 - a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--hull-install` / `--hull-setup`);
+- a Hull release whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the `maven3.9` recipe keeps its repository and temporary files (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
 - the kit and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
 - network access to Docker Hub from the machine during registration (behind a TLS-intercepting proxy, run `podman machine stop`, `podman machine set --import-native-ca`, `podman machine start` once).
@@ -167,6 +169,7 @@ Both `x86_64` and `aarch64` are supported natively. On Apple Silicon Macs (`arm6
 
 Prerequisites:
 - a running rootless `libkrun` Podman Machine configured with a sandbox wrapper (`--hull-setup`);
+- a Hull release whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the `maven3.9` recipe keeps its repository and temporary files (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - keep the kit and `--recipe-dir` under your shared Mac home directory (`~/kits/jvm-toolchain-v1.0.0`, `~/.config/jvm-toolchain`) outside every sandbox workspace (and outside its parent if worktree scope is enabled);
 - for `--hull-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if needed);
 - network access to Docker Hub from the Podman Machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`).
@@ -207,9 +210,9 @@ Once registered, `java21` and `maven3.9` appear in `/toolchains/toolchains.md` a
 Environment variables configured by the recipes:
 - `JAVA_HOME=/toolchains/java21`
 - `MAVEN_HOME=/toolchains/maven3.9`
-- `MAVEN_OPTS=-Dmaven.repo.local=/tmp/m2`
+- `MAVEN_OPTS=-Dmaven.repo.local=/hull-cache/maven/repository -Djava.io.tmpdir=/hull-scratch`
 
-**Harmless jansi warning:** Maven prints a jansi native-library warning on startup because `/tmp` is mounted `noexec` inside sandbox sessions; exit status and build output are unaffected.
+**Where Maven writes:** the local repository is in `/hull-cache`, the session's guest cache: private to the project and state directory, kept across sessions (on Windows and macOS, until the Podman Machine is recreated), and mounted `noexec`. Artifacts downloaded in one session are found again by later sessions of the same project. Maven's own temporary files go to `/hull-scratch`, which is executable and removed when the session ends, so jansi loads its native console library without a warning. Test JVMs that Maven forks, and `java` run directly, keep using `/tmp`. Two sessions of the same project share the repository: Maven builds running in both at the same time can race while they write it, as on any shared host repository. From the host, `--hull-cache list` shows the cache, and `--hull-cache prune --project`, run from the project directory, removes it while no session of the project uses it.
 
 **Dependency downloads in `mirror` or `provider` mode:**
 - `maven3.9` declares `"registries": ["maven-central"]`. When you register `maven-central-mirror-1.json` (default name `maven-central`), new `mirror` and `provider` sessions automatically set `MAVEN_ARGS="--settings /opt/hull-egress/client/maven-settings.xml"` pointing Maven at the local mirror (`<mirrorOf>*</mirrorOf>`), even with `"default": false` on the mirror profile.
@@ -248,7 +251,7 @@ Update the clone with `git pull`. Build and register from the clone as an operat
 Run inside a sandbox session started from the clone (or any writable project directory holding it):
 
 ```bash
-# Offline session: verifies java21, maven3.9, JAVA_HOME, MAVEN_HOME, MAVEN_OPTS, javac and java
+# Offline session: verifies HULL_CACHE_DIR and HULL_SCRATCH_DIR, java21, maven3.9 and its native library, JAVA_HOME, MAVEN_HOME, MAVEN_OPTS, javac and java
 bash tests/smoke-jvm.sh
 
 # Mirror or provider session (with maven-central mirror profile active):

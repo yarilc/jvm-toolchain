@@ -7,7 +7,7 @@ Provides standalone, reproducible Java 21 and Maven 3.9 toolchain recipes and a 
 ## Requirements
 
 ### Requirement: Publish pinned Java 21 and Maven 3.9 recipes
-The project SHALL publish schema 2 recipes `recipes/java21.<arch>.json` and `recipes/maven3.9.<arch>.json` for both `x86_64` and `aarch64`. `java21` SHALL extract `/opt/java/openjdk` from digest-pinned `eclipse-temurin`, set `JAVA_HOME`, and check `java -version`. `maven3.9` SHALL extract `/usr/share/maven` from digest-pinned `maven`, require `java21`, set `MAVEN_HOME` and `MAVEN_OPTS`, declare `registries: ["maven-central"]`, and check `mvn -v`.
+The project SHALL publish schema 2 recipes `recipes/java21.<arch>.json` and `recipes/maven3.9.<arch>.json` for both `x86_64` and `aarch64`. `java21` SHALL extract `/opt/java/openjdk` from digest-pinned `eclipse-temurin`, set `JAVA_HOME`, and check `java -version`. `maven3.9` SHALL extract `/usr/share/maven` from digest-pinned `maven`, require `java21`, set `MAVEN_HOME` and `MAVEN_OPTS=-Dmaven.repo.local=/hull-cache/maven/repository -Djava.io.tmpdir=/hull-scratch`, declare `registries: ["maven-central"]`, and check `mvn -v`.
 
 #### Scenario: Recipes pin Temurin 21.0.13.1 and Maven 3.9.16 by OCI digest
 - **WHEN** an operator or test inspects `recipes/java21.x86_64.json` and `recipes/maven3.9.x86_64.json`
@@ -75,7 +75,7 @@ Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print 
 - **THEN** no registration command is printed
 
 ### Requirement: Document operator workflows across host platforms
-`README.md` SHALL cover native Linux, standalone WSL2, Windows Podman Machine, and Apple Silicon macOS Podman Machine. It SHALL document prerequisites, `build.sh` and `build.ps1`, dependency-ordered registration (`java21` then `maven3.9`), reverse-ordered removal (`maven3.9` then `java21`), separate optional Maven Central mirror registration (never advising `add` from `~`), the harmless jansi `/tmp` warning, `MAVEN_ARGS`, and both smoke tests.
+`README.md` SHALL cover native Linux, standalone WSL2, Windows Podman Machine, and Apple Silicon macOS Podman Machine. It SHALL document prerequisites, `build.sh` and `build.ps1`, dependency-ordered registration (`java21` then `maven3.9`), reverse-ordered removal (`maven3.9` then `java21`), separate optional Maven Central mirror registration (never advising `add` from `~`), the Hull release it needs (sessions that set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, without naming a `hull-ref-N` tag), where Maven keeps its repository and temporary files and that concurrent builds in two sessions of a project share the repository, `MAVEN_ARGS`, and both smoke tests.
 
 #### Scenario: Operator follows README on Linux, WSL2, or Windows
 - **WHEN** an operator follows `README.md` for their host platform
@@ -86,15 +86,19 @@ Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print 
 - **THEN** it documents `recipes/java21.aarch64.json` and `recipes/maven3.9.aarch64.json` as reviewed and pinned, explains that `./build.sh` normalizes `arm64` to `aarch64` natively from the Mac terminal, and shows running the printed dependency-ordered `hull-core --hull-toolchain add` and optional `--hull-mirror add`/`verify` commands directly from the Mac terminal against a shared checkout under `$HOME`
 
 ### Requirement: Verify JVM offline and Maven mirror in a session
-The project SHALL provide LF-encoded `tests/smoke-jvm.sh` and `tests/smoke-maven-mirror.sh`. `tests/smoke-jvm.sh` SHALL verify `/toolchains/java21/env.sh`, `/toolchains/maven3.9/env.sh`, pinned Java and Maven versions, configured env vars, and offline `javac`/`java` execution, cleaning up on exit. `tests/smoke-maven-mirror.sh` SHALL verify `MAVEN_ARGS`, `maven-settings.xml`, and Maven Central resolution through the local mirror.
+The project SHALL provide LF-encoded `tests/smoke-jvm.sh` and `tests/smoke-maven-mirror.sh`. Both SHALL first require `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`. `tests/smoke-jvm.sh` SHALL verify `/toolchains/java21/env.sh`, `/toolchains/maven3.9/env.sh`, pinned Java and Maven versions, configured env vars, that `mvn -v` loads its native console library, and offline `javac`/`java` execution, cleaning up on exit. `tests/smoke-maven-mirror.sh` SHALL verify `MAVEN_ARGS`, `maven-settings.xml`, and Maven Central resolution through the local mirror.
 
 #### Scenario: Offline JVM smoke test passes
 - **WHEN** a developer runs `bash tests/smoke-jvm.sh` inside an offline sandbox session with `java21` and `maven3.9` registered
-- **THEN** it verifies `21.0.13.1`, `3.9.16`, `JAVA_HOME=/toolchains/java21`, `MAVEN_HOME=/toolchains/maven3.9`, `MAVEN_OPTS=-Dmaven.repo.local=/tmp/m2`, compiles and runs a temporary Java class offline, exits `0`, and removes its temporary workspace directory
+- **THEN** it verifies `21.0.13.1`, `3.9.16`, `JAVA_HOME=/toolchains/java21`, `MAVEN_HOME=/toolchains/maven3.9`, `MAVEN_OPTS=-Dmaven.repo.local=/hull-cache/maven/repository -Djava.io.tmpdir=/hull-scratch`, that `mvn -v` reports no failed native library load, compiles and runs a temporary Java class offline, exits `0`, and removes its temporary workspace directory
 
 #### Scenario: Offline smoke test reports missing toolchain
 - **WHEN** `bash tests/smoke-jvm.sh` runs in a session where `/toolchains/java21/env.sh` or `/toolchains/maven3.9/env.sh` is absent
 - **THEN** it exits nonzero naming the missing toolchain with a diagnostic pointing to `README.md` and leaves no temporary directory behind
+
+#### Scenario: Smoke test in a session of an older Hull
+- **WHEN** `bash tests/smoke-jvm.sh` or `bash tests/smoke-maven-mirror.sh` runs in a session without `HULL_CACHE_DIR=/hull-cache` or `HULL_SCRATCH_DIR=/hull-scratch`
+- **THEN** it exits nonzero before using the toolchains, with a message naming both variables and the README prerequisites, and leaves no file behind
 
 #### Scenario: Mirror smoke test resolves a Maven Central artifact
 - **WHEN** a developer runs `bash tests/smoke-maven-mirror.sh [groupId:artifactId:version]` in a `mirror` or `provider` session with an active Maven Central mirror profile

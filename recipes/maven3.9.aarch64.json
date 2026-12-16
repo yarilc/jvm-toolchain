@@ -16,7 +16,7 @@
       "toolchain": ""
     },
     "MAVEN_OPTS": {
-      "value": "-Dmaven.repo.local=/tmp/m2"
+      "value": "-Dmaven.repo.local=/hull-cache/maven/repository -Djava.io.tmpdir=/hull-scratch"
     }
   },
   "requires": [
@@ -26,7 +26,6 @@
     "maven-central"
   ],
   "notes": [
-    "Maven prints a jansi native-library warning because /tmp is noexec; output is unaffected.",
     "In mirror or provider mode, enable Maven Central downloads by registering the kit's maven-central mirror profile (or an operator mirror profile) via --hull-mirror add <file>; MAVEN_ARGS then points Maven at /opt/hull-egress/client/maven-settings.xml automatically."
   ],
   "check": [
