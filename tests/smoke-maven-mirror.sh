@@ -36,6 +36,12 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# The maven3.9 recipe keeps the local repository in /hull-cache and the JVM temporary
+# directory in /hull-scratch, which Hull sessions provide from the release that added them.
+if [[ "${HULL_CACHE_DIR:-}" != /hull-cache || "${HULL_SCRATCH_DIR:-}" != /hull-scratch ]]; then
+    fail 'requires a Hull release whose sessions set HULL_CACHE_DIR=/hull-cache and HULL_SCRATCH_DIR=/hull-scratch; see the README prerequisites'
+fi
+
 toolchains_root=${HULL_TOOLCHAINS_MOUNT:-/toolchains}
 java_env=$toolchains_root/java21/env.sh
 maven_env=$toolchains_root/maven3.9/env.sh
@@ -65,6 +71,8 @@ grep -q '<mirrorOf>\*</mirrorOf>' "$settings_file" \
     || fail "$settings_file does not mirror all repositories (<mirrorOf>*</mirrorOf>)."
 
 work=$(mktemp -d "$PWD/.maven-mirror-smoke.XXXXXX") || fail "Could not create a temporary directory in $PWD."
+# A fresh local repository, so that artifacts already in the persistent /hull-cache
+# repository cannot satisfy the request without the mirror.
 mkdir -p -- "$work/m2" "$work/src/main/java"
 
 cat > "$work/pom.xml" <<EOF

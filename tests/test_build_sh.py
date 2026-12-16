@@ -12,6 +12,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 KIT = 'jvm-toolchain'
 VERSION = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
+# The variables of a Hull session that provides the guest cache and scratch.
+SESSION = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
+           'HULL_CACHE_DIR': '/hull-cache', 'HULL_SCRATCH_DIR': '/hull-scratch'}
 MAINTAINERS = '\n## Maintainers: working from a clone\n'
 BUILD_SH = ROOT / 'build.sh'
 JAVA_RECIPE = ROOT / 'recipes/java21.x86_64.json'
@@ -78,15 +81,25 @@ class RecipeAndMirrorTests(unittest.TestCase):
         self.assertEqual(maven['registries'], ['maven-central'])
         self.assertEqual(maven['env'], {
             'MAVEN_HOME': {'toolchain': ''},
-            'MAVEN_OPTS': {'value': '-Dmaven.repo.local=/tmp/m2'},
+            'MAVEN_OPTS': {'value': '-Dmaven.repo.local=/hull-cache/maven/repository -Djava.io.tmpdir=/hull-scratch'},
         })
         self.assertEqual(maven['check'], ['mvn', '-v'])
         self.assertEqual(maven['sources'], [{
             'image': 'docker.io/library/maven@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320',
             'path': '/usr/share/maven',
         }])
-        self.assertTrue(any('jansi' in note for note in maven['notes']))
+        self.assertFalse(any('jansi' in note for note in maven['notes']))
         self.assertTrue(any('--hull-mirror add <file>' in note for note in maven['notes']))
+
+    def test_recipes_keep_data_off_memory_and_home_storage(self):
+        # toolchain-kit-storage: caches go to /hull-cache, executed data to /hull-scratch.
+        for path in (JAVA_RECIPE, JAVA_ARM64_RECIPE, MAVEN_RECIPE, MAVEN_ARM64_RECIPE):
+            recipe = json.loads(path.read_text(encoding='utf-8'))
+            self.assertNotIn('TMPDIR', recipe['env'], f'{path.name} sets TMPDIR')
+            for name, item in recipe['env'].items():
+                with self.subTest(recipe=path.name, variable=name):
+                    self.assertNotRegex(item.get('value', ''), r'(^|[\s=:])(/tmp|/var/tmp|/hull-home)(/|:|\s|$)',
+                                        f'{path.name}: {name} names /tmp, /var/tmp or /hull-home')
 
     def test_aarch64_java21_and_maven39_recipes_are_pinned_schema_2(self):
         java_x86 = json.loads(JAVA_RECIPE.read_text(encoding='utf-8'))
@@ -410,7 +423,6 @@ class SmokeScriptTests(unittest.TestCase):
             mvn_script or (
                 '#!/bin/sh\n'
                 'if [ "$1" = "-v" ]; then\n'
-                '  echo "WARNING: jansi native library warning" >&2\n'
                 '  echo "Apache Maven 3.9.16"\n'
                 '  exit 0\n'
                 'fi\n'
@@ -428,7 +440,7 @@ class SmokeScriptTests(unittest.TestCase):
         (tc_root / 'maven3.9/env.sh').write_text(
             f". '{tc_root / 'java21/env.sh'}'\n"
             f"export MAVEN_HOME='{tc_root / 'maven3.9'}'\n"
-            "export MAVEN_OPTS='-Dmaven.repo.local=/tmp/m2'\n"
+            "export MAVEN_OPTS='-Dmaven.repo.local=/hull-cache/maven/repository -Djava.io.tmpdir=/hull-scratch'\n"
             f"export PATH='{maven_bin}':\"$PATH\"\n",
             encoding='utf-8',
         )
@@ -437,7 +449,7 @@ class SmokeScriptTests(unittest.TestCase):
     def test_smoke_jvm_reports_missing_toolchains_with_no_leftovers(self):
         workspace = self.work / 'ws-missing'
         workspace.mkdir()
-        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HULL_TOOLCHAINS_MOUNT': str(self.work / 'missing')}
+        env = {**SESSION, 'HULL_TOOLCHAINS_MOUNT': str(self.work / 'missing')}
         result = subprocess.run(['bash', str(ROOT / 'tests/smoke-jvm.sh')], cwd=str(workspace),
                                 env=env, capture_output=True, text=True, timeout=30)
         self.assertNotEqual(result.returncode, 0)
@@ -449,12 +461,47 @@ class SmokeScriptTests(unittest.TestCase):
         tc_root = self.make_fake_toolchains()
         workspace = self.work / 'ws-ok'
         workspace.mkdir()
-        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HULL_TOOLCHAINS_MOUNT': str(tc_root)}
+        env = {**SESSION, 'HULL_TOOLCHAINS_MOUNT': str(tc_root)}
         result = subprocess.run(['bash', str(ROOT / 'tests/smoke-jvm.sh')], cwd=str(workspace),
                                 env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('JVM offline smoke test passed (java21 21.0.13.1, maven3.9 3.9.16).', result.stdout)
         self.assertEqual(list(workspace.iterdir()), [])
+
+    def test_smoke_jvm_fails_when_maven_cannot_load_its_native_library(self):
+        tc_root = self.make_fake_toolchains(mvn_script=(
+            '#!/bin/sh\n'
+            'if [ "$1" = "-v" ]; then\n'
+            '  echo "Failed to load native library:jansi-2.4.3-x-libjansi.so. The native library file at /tmp/x is not executable"\n'
+            '  echo "Apache Maven 3.9.16"\n'
+            '  exit 0\n'
+            'fi\n'
+            'exit 1\n'
+        ))
+        workspace = self.work / 'ws-jansi'
+        workspace.mkdir()
+        env = {**SESSION, 'HULL_TOOLCHAINS_MOUNT': str(tc_root)}
+        result = subprocess.run(['bash', str(ROOT / 'tests/smoke-jvm.sh')], cwd=str(workspace),
+                                env=env, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('native console library', result.stderr)
+        self.assertEqual(list(workspace.iterdir()), [])
+
+    def test_smoke_tests_require_hull_cache_and_scratch(self):
+        tc_root = self.make_fake_toolchains()
+        workspace = self.work / 'ws-guard'
+        workspace.mkdir()
+        for script in ('tests/smoke-jvm.sh', 'tests/smoke-maven-mirror.sh'):
+            for missing in ('HULL_CACHE_DIR', 'HULL_SCRATCH_DIR'):
+                with self.subTest(script=script, missing=missing):
+                    env = {**SESSION, 'HULL_TOOLCHAINS_MOUNT': str(tc_root)}
+                    del env[missing]
+                    result = subprocess.run(['bash', str(ROOT / script)], cwd=str(workspace),
+                                            env=env, capture_output=True, text=True, timeout=30)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('HULL_CACHE_DIR=/hull-cache and HULL_SCRATCH_DIR=/hull-scratch', result.stderr)
+                    self.assertIn('README prerequisites', result.stderr)
+                    self.assertEqual(list(workspace.iterdir()), [])
 
     def test_smoke_maven_mirror_checks_settings_and_cleans_up(self):
         tc_root = self.make_fake_toolchains(mvn_script=(
@@ -475,7 +522,7 @@ class SmokeScriptTests(unittest.TestCase):
             encoding='utf-8',
         )
         base = {
-            'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
+            **SESSION,
             'HULL_TOOLCHAINS_MOUNT': str(tc_root),
             'HULL_MAVEN_SETTINGS': str(settings),
         }
@@ -532,6 +579,7 @@ class ReadmeTests(unittest.TestCase):
                 self.assertIn(expected, text)
         self.assertLess(text.index('--hull-toolchain remove maven3.9'),
                         text.index('--hull-toolchain remove java21'))
+        self.assertNotIn('hull-ref-', text)
         self.assertNotIn('cd ~ &&', text)
         self.assertNotIn('cd "$HOME" &&', text)
 
