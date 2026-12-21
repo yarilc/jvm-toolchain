@@ -44,7 +44,7 @@ Prerequisites:
   podman info --format '{{.Host.Security.Rootless}}'   # must print: true
   ```
 - a configured sandbox wrapper (`--hull-setup`);
-- a Hull release whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the `maven3.9` recipe keeps its repository and temporary files (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
+- **a Hull release at `v1.2.0` or later**, whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the `maven3.9` recipe keeps its repository and temporary files (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Python 3 (also required by the sandbox wrappers);
 - on standalone WSL2, keep the kit and the recipe directory on the native WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c` (`drvfs`);
 - network access to Docker Hub during toolchain registration only (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`);
@@ -111,7 +111,7 @@ Use this workflow from Windows PowerShell when the sandbox runs in Podman Deskto
 
 Prerequisites:
 - a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--hull-install` / `--hull-setup`);
-- a Hull release whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the `maven3.9` recipe keeps its repository and temporary files (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
+- **a Hull release at `v1.2.0` or later**, whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the `maven3.9` recipe keeps its repository and temporary files (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
 - the kit and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
 - network access to Docker Hub from the machine during registration (behind a TLS-intercepting proxy, run `podman machine stop`, `podman machine set --import-native-ca`, `podman machine start` once).
@@ -169,7 +169,7 @@ Both `x86_64` and `aarch64` are supported natively. On Apple Silicon Macs (`arm6
 
 Prerequisites:
 - a running rootless `libkrun` Podman Machine configured with a sandbox wrapper (`--hull-setup`);
-- a Hull release whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the `maven3.9` recipe keeps its repository and temporary files (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
+- **a Hull release at `v1.2.0` or later**, whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the `maven3.9` recipe keeps its repository and temporary files (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - keep the kit and `--recipe-dir` under your shared Mac home directory (`~/kits/jvm-toolchain-v1.0.0`, `~/.config/jvm-toolchain`) outside every sandbox workspace (and outside its parent if worktree scope is enabled);
 - for `--hull-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if needed);
 - network access to Docker Hub from the Podman Machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`).
