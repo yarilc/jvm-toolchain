@@ -15,7 +15,7 @@ All toolchain recipes extract directly from digest-pinned official OCI images (`
 
 ## Operators
 
-Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-opal`, `hull-quartz`, or `hull-slate`) shares one host toolchain library (`~/.local/share/hull-toolchains`) and one host mirror library (`~/.local/share/hull-mirrors`).
+Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-opal`, `hull-quartz`, or `hull-slate`) shares one toolchain library and one mirror library. On native Linux and standalone WSL2, both are on the host, in `~/.local/share/hull-toolchains` and `~/.local/share/hull-mirrors`. Through the Windows or macOS Podman Machine, the extracted toolchains are inside the machine, while mirror profiles and recipe snapshots stay on the host, under `%USERPROFILE%\.config\hull\shared\` on Windows and `~/.config/hull/shared/` on macOS.
 
 `build.sh` (Linux, standalone WSL2, macOS) and `build.ps1` (Windows PowerShell 5.1 and 7) install `java21-21.0.13.1.json`, `maven3.9-3.9.16.json`, and `maven-central-mirror-1.json` outside every session-writable workspace and never mutate either sandbox library directly. **Toolchain registration and mirror registration are separate operator decisions:**
 
@@ -114,7 +114,7 @@ Prerequisites:
 - **a Hull release at `v1.2.0` or later**, whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the `maven3.9` recipe keeps its repository and temporary files (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
 - the kit and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
-- network access to Docker Hub from the machine during registration (behind a TLS-intercepting proxy, run `podman machine stop`, `podman machine set --import-native-ca`, `podman machine start` once).
+- network access to Docker Hub from the machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-install` / `--hull-setup`, which imports the Windows CAs into the `hull` machine with Podman 6.0+, or run `podman machine stop hull`, `podman machine set hull --import-native-ca` and `podman machine start hull` once while no sandbox session is running).
 
 #### Install from a release
 
@@ -161,7 +161,7 @@ On Windows the build sets the read-only attribute on each toolchain recipe it pu
 
 Run the commands as printed with any sandbox wrapper (`hull-core`, `hull-amber`, `hull-jade`, etc.), never from your home folder (`C:\Users\me`).
 
-If you recreate the Podman Machine, its toolchain and mirror libraries are removed: rerun `--hull-install` / `--hull-setup`, then register `java21`, `maven3.9`, and (optionally) `maven-central` again.
+If you recreate the Podman Machine, the extracted toolchains inside it are removed, but your mirror profiles stay on the host in `%USERPROFILE%\.config\hull\shared\mirrors\` and your recipe snapshots in `%USERPROFILE%\.config\hull\shared\toolchains\`. Rerun `--hull-setup` and accept its prompt to restore the saved toolchains, or run `hull-core --hull-toolchain restore`; you do not add the recipes or the mirror profile again.
 
 ### macOS (Apple Silicon Podman Machine)
 
@@ -197,7 +197,7 @@ cd ~/kits/jvm-toolchain-v1.1.0
 
 Then run the printed dependency-ordered `hull-core --hull-toolchain add` commands (`java21`, then `maven3.9`) and optional `--hull-mirror add` / `verify` commands directly from the Mac terminal (never from `~`). The macOS launcher enters the Podman Machine at the shared `/Users/<user>/...` path, pulls the pinned `linux/arm64/v8` images into the guest's toolchain library, and verifies `java -version` and `mvn -v` offline.
 
-If you recreate the Podman Machine, its toolchain and mirror libraries are removed: rerun `--hull-setup`, then register `java21`, `maven3.9`, and (optionally) `maven-central` again.
+If you recreate the Podman Machine, the extracted toolchains inside it are removed, but your mirror profiles stay on the Mac in `~/.config/hull/shared/mirrors/` and your recipe snapshots in `~/.config/hull/shared/toolchains/`. Rerun `--hull-setup` and accept its prompt to restore the saved toolchains, or run `hull-core --hull-toolchain restore`; you do not add the recipes or the mirror profile again.
 
 ## Using Java and Maven inside a sandbox session
 

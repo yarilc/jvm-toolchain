@@ -9,6 +9,8 @@ $ErrorActionPreference = 'Stop'
 
 $kit = Split-Path -Parent $PSScriptRoot
 $buildScript = Join-Path $kit 'build.ps1'
+# The Hull wrappers that the registration hint names, as in build.sh and README.md.
+$expectedWrappers = 'hull-core, hull-amber, hull-cobalt, hull-jade, hull-opal, hull-quartz or hull-slate'
 $javaRecipe = Join-Path (Join-Path $kit 'recipes') 'java21.x86_64.json'
 $mavenRecipe = Join-Path (Join-Path $kit 'recipes') 'maven3.9.x86_64.json'
 $javaArm64Recipe = Join-Path (Join-Path $kit 'recipes') 'java21.aarch64.json'
@@ -116,6 +118,7 @@ Invoke-TestCase 'Default install writes all three exact files and ordered comman
     $localAppData = Join-Path $work 'LocalAppData'
     $r = Invoke-BuildScript $buildScript '-Arch x86_64' @{ LOCALAPPDATA = $localAppData }
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
+    Confirm-Condition ($r.Stdout.Contains('any sandbox wrapper (' + $expectedWrappers + ')')) 'registration hint does not name all seven Hull wrappers'
     $outDir = Join-Path $localAppData 'jvm-toolchain'
     $javaOut = Join-Path $outDir 'java21-21.0.13.1.json'
     $mavenOut = Join-Path $outDir 'maven3.9-3.9.16.json'
