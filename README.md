@@ -1,6 +1,6 @@
 # jvm-toolchain
 
-A zero-build dual-architecture (`x86_64` and `aarch64`) JVM toolchain kit providing Java 21 (`Temurin 21.0.13.1`), Maven 3.9 (`3.9.16`), and the companion Maven Central dependency mirror profile for the sandbox toolchain and mirror libraries (`hull-core` and its sibling wrappers).
+A zero-build dual-architecture (`x86_64` and `aarch64`) JVM toolchain kit providing Java 21 (`Temurin 21.0.13.1`), Maven 3.9 (`3.9.16`), and the companion Maven Central dependency mirror profile for the sandbox toolchain and mirror libraries of the seven Hull products.
 
 All toolchain recipes extract directly from digest-pinned official OCI images (`docker.io/library/eclipse-temurin@sha256:e96f80a2a47215f3bab2927bbdae032cbd0bee7a402a5efd0a6b55e8dc55771a` and `docker.io/library/maven@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320` for `x86_64`; `docker.io/library/eclipse-temurin@sha256:d0f10a14974ebf2f1902a4d1930a30e88f852a41766fbe8468e18b4b4f346dec` and `docker.io/library/maven@sha256:71a6832f657180ea206901ffc548c0e73a257cb09b4912619177586d0268d59c` for `aarch64`) without building any image on the host. `maven3.9` declares `"requires": ["java21"]` and `"registries": ["maven-central"]`.
 
@@ -36,7 +36,7 @@ Each archive extracts into its own versioned directory, such as `jvm-toolchain-v
 
 ### Linux and WSL2
 
-Use this workflow on a native Linux host or inside a standalone WSL2 Linux distribution (for example Ubuntu in WSL2) that runs its own rootless Podman engine and Linux sandbox wrapper. If you run the sandbox from Windows PowerShell with Podman Desktop's WSL-backed Podman Machine instead, follow [Windows (Podman Machine)](#windows-podman-machine).
+Use this workflow on a native Linux host or inside a standalone WSL2 Linux distribution (for example Ubuntu in WSL2) that runs its own rootless Podman engine and Linux sandbox wrapper. If you run the sandbox from Windows PowerShell with `podman.exe` and its WSL-backed `hull` Podman Machine instead, follow [Windows (Podman Machine)](#windows-podman-machine).
 
 Prerequisites:
 - rootless Podman running as your own non-root user:
@@ -107,10 +107,10 @@ hull-core --hull-mirror remove maven-central
 
 ### Windows (Podman Machine)
 
-Use this workflow from Windows PowerShell when the sandbox runs in Podman Desktop's WSL-backed Podman Machine. If you run rootless Podman and a Linux wrapper natively inside a standalone WSL2 distribution instead, follow [Linux and WSL2](#linux-and-wsl2).
+Use this workflow from Windows PowerShell when the sandbox runs in the WSL-backed `hull` Podman Machine of `podman.exe`. If you run rootless Podman and a Linux wrapper natively inside a standalone WSL2 distribution instead, follow [Linux and WSL2](#linux-and-wsl2).
 
 Prerequisites:
-- a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--hull-install` / `--hull-setup`);
+- `podman.exe` on `PATH` with WSL, and the `hull` Podman Machine that a wrapper's `--hull-install` or `--hull-setup` creates (it may be stopped: the wrappers start and stop it);
 - **a Hull release at `v1.2.0` or later**, whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the `maven3.9` recipe keeps its repository and temporary files (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
 - the kit and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
@@ -144,7 +144,7 @@ Set-Location -LiteralPath C:\Kits\jvm-toolchain-v1.1.0
 .\build.ps1
 ```
 
-`build.ps1` does not call `podman.exe` or the Podman Machine. It writes `java21-21.0.13.1.json`, `maven3.9-3.9.16.json`, and `maven-central-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\jvm-toolchain` (override with `-RecipeDir`, on a local drive outside the kit) and prints ordered PowerShell registration commands:
+`build.ps1` does not call `podman.exe` or the Podman Machine. It writes `java21-21.0.13.1.json`, `maven3.9-3.9.16.json`, and `maven-central-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\jvm-toolchain` (override with `-RecipeDir`, on a local drive outside the kit; pass `-MirrorName`, `-MirrorDefault`, or `-NoRegisterHint` as needed) and prints ordered PowerShell registration commands:
 
 ```powershell
 Set-Location -LiteralPath 'C:\Kits\jvm-toolchain-v1.1.0'
@@ -168,7 +168,7 @@ If you recreate the Podman Machine, the extracted toolchains inside it are remov
 Both `x86_64` and `aarch64` are supported natively. On Apple Silicon Macs (`arm64`), `./build.sh` normalizes `arm64` to `aarch64` and installs `recipes/java21.aarch64.json` and `recipes/maven3.9.aarch64.json` alongside `mirrors/maven-central.json` without needing Podman on macOS.
 
 Prerequisites:
-- a running rootless `libkrun` Podman Machine configured with a sandbox wrapper (`--hull-setup`);
+- the `hull` Podman Machine (`libkrun`) that a wrapper's `--hull-setup` creates (it may be stopped: the wrappers start and stop it);
 - **a Hull release at `v1.2.0` or later**, whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the `maven3.9` recipe keeps its repository and temporary files (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - keep the kit and `--recipe-dir` under your shared Mac home directory (`~/kits/jvm-toolchain-v1.1.0`, `~/.config/jvm-toolchain`) outside every sandbox workspace (and outside its parent if worktree scope is enabled);
 - for `--hull-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if needed);
@@ -275,8 +275,10 @@ On Windows PowerShell 5.1 or PowerShell 7:
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\build_ps1_tests.ps1
 # Or with PowerShell 7:
-pwsh -NoProfile -File tests/build_ps1_tests.ps1
+pwsh -NoProfile -File tests\build_ps1_tests.ps1
 ```
+
+On Linux or macOS with PowerShell 7, run `pwsh -NoProfile -File tests/build_ps1_tests.ps1`.
 
 ### Releasing
 

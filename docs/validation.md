@@ -1,5 +1,96 @@
 # Validation record
 
+## align-go-jvm-python-kits-docs (2026-12-31)
+
+Maintenance documentation, comment and validation-record alignment on branch
+`align-go-jvm-python-kits-docs`. No OpenSpec change, pin, recipe, mirror
+profile, `VERSION` (`1.1.0`) or release archive file list changed.
+
+### Environment
+
+- Linux `aarch64`, Python 3.11.2, rootless Podman without network for the
+  test containers.
+- Host unit tests ran in a fresh private `0700` directory under the workspace
+  `.scratch/<topic>/`, with `TMPDIR`, `HULL_TEST_TMPDIR`, the kit's
+  `*_TOOLCHAIN_TEST_TMPDIR` variable, and `HULL_REFERENCE_DIR=<workspace>/hull`.
+- PowerShell tests ran offline in `localhost/powershell:1.1.0` (PowerShell
+  7.6.11, non-root `ubuntu` user, read-only kit, private `0700` tmpfs subdir);
+  PSScriptAnalyzer 1.25.0 ran through `hull/tools/powershell.sh` with
+  `HULL_POWERSHELL_IMAGE=localhost/powershell:1.1.0`.
+- The test suites ran from prepared scripts that each wrote their own log;
+  every result below was checked directly against its log.
+
+### Changes
+
+- `build.sh`: `check_trusted_dir` docstring names `hull/setup/common.py:trusted()`.
+- `README.md`: lead names the seven Hull products; Windows wording names
+  `podman.exe` on `PATH` and its WSL-backed `hull` Podman Machine instead of
+  Podman Desktop; Windows and macOS prerequisites no longer ask for a running
+  Podman Machine (wrappers start and stop `hull`); added `-MirrorName`, `-MirrorDefault` and `-NoRegisterHint` in the Windows `build.ps1` parameter summary, and `tests\build_ps1_tests.ps1` on both Windows test lines (with a `pwsh` note for Linux/macOS).
+- `CHANGELOG.md`: one `### Changed` and two new `### Fixed` bullets under `## [Unreleased]` (keeping the three existing `### Fixed` bullets).
+- `docs/validation.md`: this section, the `kit-ref-9` adoption section (noting
+  `kit-ref-7` and `kit-ref-8`), `Release v1.1.0 (2026-12-21)` publication facts,
+  closed follow-ups, and sections ordered newest first.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Unit suite (`unittest discover -s tests -v`) | Pass: `Ran 30 tests in 1.467s`, `OK`, temp dir empty. |
+| `tests/build_ps1_tests.ps1` offline in `localhost/powershell:1.1.0` | Pass: `Summary: 11 passed, 0 failed`. |
+| PSScriptAnalyzer 1.25.0 (`hull/tools/powershell.sh`) | Pass: exit 0, no findings. |
+| `bash -n build.sh tests/smoke-*.sh` | Pass: exit 0. |
+| `package_kit.py --check-version`, `--check-tag v1.1.0`, dry run + `sha256sum -c` | Pass: `jvm-toolchain 1.1.0`, `v1.1.0`, 11 files, both archives `OK`. |
+| `legacy-names.py .`, `parity.py check block`, `update-check.py inventory` | Pass: exit 0; no legacy names; `block: aligned` and `claude: aligned`; empty "Inventory gaps" and "Copies that differ". |
+| `git diff --check main` and scope check | Pass: exit 0; protected files untouched; `1.1.0` changelog notes unchanged. |
+| `privacy.py staged` and `privacy.py check --ref HEAD` | Pass: exit 0 before and after committing. |
+| Record privacy check | No workstation path, personal detail or model name. |
+
+### Unavailable in this session
+
+- **ShellCheck image:** the pinned ShellCheck 0.12.0 image is not cached
+  locally and tests ran offline; `bash -n build.sh tests/smoke-*.sh` passed
+  instead.
+- **Windows PowerShell 5.1, recreated Podman Machine on macOS/Windows, and
+  hosted CI on `x86_64`:** require a Windows/macOS host or a push.
+
+### Follow-up
+
+- Review and merge locally into `main` when ready; push only when the
+  maintainer asks.
+
+## kit-ref-9 adoption and hull rename (2026-12-30)
+
+Maintenance update on branch `adopt-kit-ref-9-and-sync-hull-rename` (edit
+commit `860e40b`, merged into `main` as `3cd4814` on
+2026-12-30). It follows the monorepo's rename from `hull-core` to `hull`.
+Earlier shared-file updates were `kit-ref-7` (commit `e825ea7`,
+merged into `main` as `fe8c944` on 2026-12-22) and `kit-ref-8`
+(commit `114e301`, 2026-12-26).
+
+### Changes
+
+- `kit-ref-9` (`860e40b`, `git show --stat`: 6 files, 29 insertions, 30 deletions: `.github/scripts/package_kit.py`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `AGENTS.md`, `README.md` and `tests/test_reference_copy.py`):
+  propagated `kit-ref-9` (`hull` commit `ca79dca2`), synced the `AGENTS.md` family workspace block, and updated the `README.md` link from `hull-core` to `hull`.
+- `kit-ref-8` (`114e301`, `git show --stat`: 2 files, 5 insertions,
+  3 deletions): `.github/scripts/privacy.py` and `tests/test_reference_copy.py`.
+- `kit-ref-7` (`e825ea7`, `git show --stat`: 2 files, 10 insertions,
+  4 deletions): `.github/scripts/privacy.py` and `tests/test_reference_copy.py`.
+
+### Verification
+
+This record holds no check results of these adoptions. The commit message of
+`860e40b` summarizes the checks that ran for `kit-ref-9`:
+
+- `tests/test_reference_copy.py`: `Ran 2 tests`, OK (0 skips).
+- Unit suite: `Ran 30 tests`, OK.
+- `package_kit.py --check-version` and `git diff --check main`: exit 0.
+
+### Follow-up
+
+- `hull`'s shared memory records the eleven toolchain kits pushed at
+  `kit-ref-9`. This record holds no hosted CI result for those pushes.
+
 ## align-archive-kits-scripts-docs-and-specs (2026-12-27)
 
 ### Environment
@@ -72,6 +163,8 @@
 
 ### Follow-up
 
+Done since this section was written: the change was archived (`e7b6fc3`), merged locally into `main` (`2b0bf3d`) on 2026-12-27, and pushed with `kit-ref-9` (see "kit-ref-9 adoption and hull rename"). The bullets below were open when this section was written.
+
 - On Windows, run `tests\build_ps1_tests.ps1` with Windows PowerShell 5.1 and
   PowerShell 7. Check the read-only attribute after a first build and a
   rebuild, and that a failed replacement keeps the earlier recipe read-only.
@@ -82,6 +175,54 @@
 - ShellCheck with the pinned image, hosted CI, and the session smoke tests of
   the next kit release.
 
+## Release v1.1.0 (2026-12-21)
+
+Release candidate preparation on branch `prepare-v1.1.0` (edit commit
+`2cc42d8`). The previous documentation update on `main` (`2d7010ec1e81`)
+passed hosted GitHub Actions `ci.yml` (`verify`, run `50848605884`, attempt 1).
+
+### Changes
+
+- Bumped `VERSION` from `1.0.0` to `1.1.0`, promoted `## [Unreleased]` in
+  `CHANGELOG.md` to `## [1.1.0] - 2026-12-21` with pinned components, and
+  updated `README.md` and `tests/build_ps1_tests.ps1` to `1.1.0`.
+- Left `release-smoke.json` unchanged pending operator smoke runs on `x86_64`
+  and `aarch64` against the merged candidate commit.
+
+### Verification
+
+Unit tests and metadata/packaging checks ran in a `Gemini Hydrogen` subagent
+from a prepared script with its own scratch directory and log; every result
+was verified directly against the log.
+
+| Check | Result |
+| --- | --- |
+| `package_kit.py --check-version`, `--check-tag v1.1.0`, `--extract-notes 1.1.0`, `--report-smoke` | Pass (`jvm-toolchain 1.1.0`, `v1.1.0`; `--report-smoke` notes `release-smoke.json` does not yet record `1.1.0`) |
+| Reproducible packaging dry-run (`v1.1.0` x2 + `sha256sum -c` + `cmp SHA256SUMS`, 11 files) | Pass |
+| Host unit tests (`test_build_sh.py` 25, `test_reference_copy.py` 2, `test_release.py` 1) | Pass: 28 tests, OK |
+| PSScriptAnalyzer 1.25.0 (0 findings) and `tests/build_ps1_tests.ps1` (PowerShell 7.6.11 on Linux) | Pass: 11 passed, 0 failed |
+| `openspec validate --all`, `legacy-names.py`, CRLF check, `git diff --check`, `privacy.py` | Pass |
+
+### Publication
+
+Facts of `hull`'s record "Kit release v1.1.0 (2026-12-21)" in `docs/validation/archive/hull-core.md` (on `kit-ref-6`, `cff7736`):
+
+- **Candidate:** `1d62ac81080e`, the commit that the operator smoke ran on.
+- **Tagged commit:** `14533a66a68a`, the merge of `release-smoke.json`, the only file changed after the candidate.
+- **Smoke:** on 2026-12-21 the operator confirmed every required offline smoke test and optional mirror smoke test of the ten updated toolchains, this kit included, on `x86_64` (Windows 11 with WSL, Podman Machine) and `aarch64` (Apple Silicon macOS, Podman Machine) under Hull `v1.2.0`.
+- **Hosted CI:** `ci.yml` on the tagged commit, run `50903554501` (`verify`, attempt 1).
+- **Release:** `release.yml` run `50904420135` (attempt 1) published [v1.1.0](https://github.com/yarilc/jvm-toolchain/releases/tag/v1.1.0) with 11 files.
+- **Published assets:** the session checked the asset names, the tag, the release notes, the checksums and a byte-identical rebuild on 2026-12-21; the operator then verified the attestation signatures with `tools/verify-published-release.py --kit v1.1.0` for all ten kits.
+
+### Follow-up
+
+Done on 2026-12-21: the operator smoke runs, the `release-smoke.json` record, the push, hosted CI and the `v1.1.0` tag (see "Publication"). The bullets below were open when this section was written.
+
+- Merged locally into `main`, awaiting push and hosted CI `verify` on the
+  candidate commit.
+- Operator smoke runs on `x86_64` and `aarch64` (`tests/smoke-jvm.sh` under
+  Hull `v1.2.0`), then record only `release-smoke.json`, push, verify CI, and
+  tag `v1.1.0`.
 ## Kit documentation update (2026-12-21)
 
 Maintenance update on branch `refresh-kit-docs` (edit commit `226174e`).
@@ -138,44 +279,10 @@ log.
 
 ### Follow-up
 
+Done since this section was written: the update shipped in `v1.1.0` (see "Release v1.1.0"). The bullets below were open when this section was written.
+
 - Merged locally into `main`, awaiting push by the user and confirmation of
   hosted CI `verify` on the pushed commit.
 - Candidate `v1.1.0` packaging and operator smokes on `x86_64` and `aarch64`
   (covering `move-kit-caches-to-hull-cache` under Hull `v1.2.0`) when the user
   starts the next kit release.
-
-## Release v1.1.0 candidate (2026-12-21)
-
-Release candidate preparation on branch `prepare-v1.1.0` (edit commit
-`2cc42d8`). The previous documentation update on `main` (`2d7010ec1e81`)
-passed hosted GitHub Actions `ci.yml` (`verify`, run `50848605884`, attempt 1).
-
-### Changes
-
-- Bumped `VERSION` from `1.0.0` to `1.1.0`, promoted `## [Unreleased]` in
-  `CHANGELOG.md` to `## [1.1.0] - 2026-12-21` with pinned components, and
-  updated `README.md` and `tests/build_ps1_tests.ps1` to `1.1.0`.
-- Left `release-smoke.json` unchanged pending operator smoke runs on `x86_64`
-  and `aarch64` against the merged candidate commit.
-
-### Verification
-
-Unit tests and metadata/packaging checks ran in a `Gemini Hydrogen` subagent
-from a prepared script with its own scratch directory and log; every result
-was verified directly against the log.
-
-| Check | Result |
-| --- | --- |
-| `package_kit.py --check-version`, `--check-tag v1.1.0`, `--extract-notes 1.1.0`, `--report-smoke` | Pass (`jvm-toolchain 1.1.0`, `v1.1.0`; `--report-smoke` notes `release-smoke.json` does not yet record `1.1.0`) |
-| Reproducible packaging dry-run (`v1.1.0` x2 + `sha256sum -c` + `cmp SHA256SUMS`, 11 files) | Pass |
-| Host unit tests (`test_build_sh.py` 25, `test_reference_copy.py` 2, `test_release.py` 1) | Pass: 28 tests, OK |
-| PSScriptAnalyzer 1.25.0 (0 findings) and `tests/build_ps1_tests.ps1` (PowerShell 7.6.11 on Linux) | Pass: 11 passed, 0 failed |
-| `openspec validate --all`, `legacy-names.py`, CRLF check, `git diff --check`, `privacy.py` | Pass |
-
-### Follow-up
-
-- Merged locally into `main`, awaiting push and hosted CI `verify` on the
-  candidate commit.
-- Operator smoke runs on `x86_64` and `aarch64` (`tests/smoke-jvm.sh` under
-  Hull `v1.2.0`), then record only `release-smoke.json`, push, verify CI, and
-  tag `v1.1.0`.
